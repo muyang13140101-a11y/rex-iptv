@@ -1,0 +1,35 @@
+{
+  "updatedAt": "2026-12-26 14:18:15 +08:00",
+  "probed": false,
+  "weishiCount": 51,
+  "cctvCount": 46,
+  "totalChannels": 1221,
+  "weishiCctvLines": 417,
+  "totalLines": 1711,
+  "sources": [
+    {
+      "id": "vbskycn",
+      "ok": true,
+      "url": "https://live.zbds.top/tv/iptv4.m3u",
+      "entries": 301
+    },
+    {
+      "id": "suxuang",
+      "ok": true,
+      "url": "https://raw.githubusercontent.com/suxuang/myIPTV/main/ipv4.m3u",
+      "entries": 1212
+    },
+    {
+      "id": "iptv-org",
+      "ok": true,
+      "url": "https://iptv-org.github.io/iptv/countries/cn.m3u",
+      "entries": 158
+    },
+    {
+      "id": "zhi35",
+      "ok": true,
+      "url": "https://raw.githubusercontent.com/zhi35/iptv/master/iptv.m3u",
+      "entries": 323
+    }
+  ]
+}

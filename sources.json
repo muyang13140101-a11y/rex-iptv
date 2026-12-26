@@ -1,0 +1,43 @@
+{
+  "outputDir": "dist",
+  "maxLinesPerChannel": 8,
+  "epgUrl": "https://live.fanmingming.cn/e.xml",
+  "logoBaseUrl": "https://live.fanmingming.cn/tv",
+  "sources": [
+    {
+      "id": "vbskycn",
+      "name": "vbskycn IPv4 双栈自动巡检源",
+      "priority": 1,
+      "urls": [
+        "https://live.zbds.top/tv/iptv4.m3u",
+        "https://raw.githubusercontent.com/vbskycn/iptv/master/tv/iptv4.m3u"
+      ]
+    },
+    {
+      "id": "suxuang",
+      "name": "suxuang IPv4 高清源",
+      "priority": 2,
+      "urls": [
+        "https://raw.githubusercontent.com/suxuang/myIPTV/main/ipv4.m3u",
+        "https://cdn.jsdelivr.net/gh/suxuang/myIPTV@main/ipv4.m3u"
+      ]
+    },
+    {
+      "id": "iptv-org",
+      "name": "iptv-org 中国公开源",
+      "priority": 3,
+      "urls": [
+        "https://iptv-org.github.io/iptv/countries/cn.m3u"
+      ]
+    },
+    {
+      "id": "zhi35",
+      "name": "zhi35 每日更新双栈源（含 IPv6 备用）",
+      "priority": 4,
+      "urls": [
+        "https://raw.githubusercontent.com/zhi35/iptv/master/iptv.m3u",
+        "https://cdn.jsdelivr.net/gh/zhi35/iptv@master/iptv.m3u"
+      ]
+    }
+  ]
+}

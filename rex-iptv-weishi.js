@@ -1,0 +1,1160 @@
+var WidgetMetadata = {
+  id: "com.muyang.iptv.weishi",
+  title: "同步卫视 · 央视 IPTV",
+  version: "1.0.0",
+  requiredVersion: "0.0.9",
+  contentType: "video",
+  description: "中国大陆同步卫视与央视 IPTV 直播模块：内置多镜像自动聚合源，支持自定义 M3U/TXT 订阅、同名频道多线路切换、四端智能播放器调度、长按收藏与详情页 EPG 实时节目单。",
+  author: "muyang13140101-a11y",
+  site: "https://github.com/muyang13140101-a11y/rex-iptv",
+  iconurl: "https://live.fanmingming.cn/tv/CCTV1.png",
+  detailCacheDuration: 120,
+  continuousPlay: false,
+  globalParams: [
+    {
+      name: "sourcePreset",
+      title: "内置直播源",
+      type: "enumeration",
+      description: "开箱即用，tvOS 无需打字；自动按国内直连 / CDN 镜像回退",
+      enumOptions: [
+        { title: "自动聚合源 · 卫视+央视（推荐）", value: "auto_weishi" },
+        { title: "自动聚合源 · 全部频道", value: "auto_all" },
+        { title: "国内双栈源 · vbskycn（直连）", value: "vbskycn" },
+        { title: "国内 IPv4 源 · suxuang", value: "suxuang" },
+        { title: "国际公开源 · iptv-org 中国", value: "iptv_org" },
+        { title: "实时多源合并（vbskycn + suxuang + iptv-org）", value: "merge_public" }
+      ]
+    },
+    {
+      name: "customUrls",
+      title: "自定义订阅链接",
+      type: "input",
+      value: "",
+      description: "可选，支持 M3U / M3U8 / 国内 TXT 格式，多条链接可用换行或逗号分隔",
+      placeholders: [{ title: "留空则使用上方内置直播源", value: "" }]
+    },
+    {
+      name: "customMode",
+      title: "自定义源模式",
+      type: "enumeration",
+      description: "仅当上方填写了自定义订阅链接时生效",
+      enumOptions: [
+        { title: "替换内置源（仅用自定义源）", value: "replace" },
+        { title: "与内置源合并去重", value: "merge" }
+      ]
+    },
+    {
+      name: "ipMode",
+      title: "网络协议策略",
+      type: "enumeration",
+      description: "纯 IPv4 宽带建议选「仅保留 IPv4」",
+      enumOptions: [
+        { title: "IPv4 优先（保留 IPv6 作备用线路）", value: "ipv4_first" },
+        { title: "仅保留 IPv4", value: "ipv4_only" },
+        { title: "保留全部线路（不按协议重排）", value: "all" }
+      ]
+    },
+    {
+      name: "playerPref",
+      title: "播放器内核（四端适配）",
+      type: "enumeration",
+      description: "智能模式对标准 .m3u8 启用 Apple 原生硬解，对非标准流切换软解",
+      enumOptions: [
+        { title: "智能适配（推荐：.m3u8 系统 / 其余软解）", value: "auto" },
+        { title: "强制系统播放器 (system)", value: "system" },
+        { title: "强制内置软解 (app)", value: "app" }
+      ]
+    },
+    {
+      name: "enableEpg",
+      title: "详情页 EPG 节目单",
+      type: "enumeration",
+      description: "打开频道详情时显示正在播出与今日节目表",
+      enumOptions: [
+        { title: "开启（默认）", value: "on" },
+        { title: "关闭（极速加载）", value: "off" }
+      ]
+    },
+    {
+      name: "epgApiBase",
+      title: "自定义 EPG 接口",
+      type: "input",
+      value: "",
+      description: "可选，兼容 DIYP JSON 接口（默认 https://epg.112114.xyz/）",
+      placeholders: [{ title: "https://epg.112114.xyz/", value: "" }]
+    },
+    {
+      name: "customUserAgent",
+      title: "全局 User-Agent",
+      type: "input",
+      value: "",
+      description: "可选，为所有播放线路统一附加 User-Agent 请求头",
+      placeholders: [{ title: "留空则按源内声明或默认", value: "" }]
+    },
+    {
+      name: "customReferer",
+      title: "全局 Referer",
+      type: "input",
+      value: "",
+      description: "可选，为所有播放线路统一附加 Referer 请求头",
+      placeholders: [{ title: "留空则按源内声明", value: "" }]
+    }
+  ],
+  modules: [
+    {
+      id: "weishi",
+      title: "卫视直播",
+      subtitle: "各大省级卫视同步直播（多线路）",
+      functionName: "loadWeishi",
+      type: "video",
+      cacheDuration: 1800,
+      params: [{ name: "page", title: "页码", type: "page" }],
+      editActions: [
+        { id: "refresh_sources", title: "刷新直播源缓存", functionName: "refreshSources" }
+      ]
+    },
+    {
+      id: "cctv",
+      title: "央视直播",
+      subtitle: "CCTV / CGTN 央视频道",
+      functionName: "loadCctv",
+      type: "video",
+      cacheDuration: 1800,
+      params: [{ name: "page", title: "页码", type: "page" }],
+      editActions: [
+        { id: "refresh_sources", title: "刷新直播源缓存", functionName: "refreshSources" }
+      ]
+    },
+    {
+      id: "by_group",
+      title: "全部分组",
+      subtitle: "按分组浏览全部电视频道",
+      functionName: "loadByGroup",
+      type: "video",
+      cacheDuration: 1800,
+      params: [
+        {
+          name: "group",
+          title: "频道分组",
+          type: "enumeration",
+          enumOptions: [
+            { title: "全部频道", value: "ALL" },
+            { title: "卫视频道", value: "卫视频道" },
+            { title: "央视频道", value: "央视频道" },
+            { title: "港澳台", value: "港澳台" },
+            { title: "地方频道", value: "地方频道" },
+            { title: "其他频道", value: "其他频道" }
+          ]
+        },
+        { name: "page", title: "页码", type: "page" }
+      ],
+      editActions: [
+        { id: "refresh_sources", title: "刷新直播源缓存", functionName: "refreshSources" }
+      ]
+    },
+    {
+      id: "favorites",
+      title: "我的收藏",
+      subtitle: "长按任意频道加入或移除收藏",
+      functionName: "loadFavorites",
+      type: "video",
+      cacheDuration: 60,
+      params: [],
+      editActions: [
+        { id: "refresh_sources", title: "刷新直播源缓存", functionName: "refreshSources" }
+      ]
+    }
+  ],
+  search: {
+    id: "search",
+    title: "搜索频道",
+    functionName: "search",
+    params: [{ name: "page", title: "页码", type: "page" }]
+  }
+};
+
+var REPO_OWNER = "muyang13140101-a11y";
+var REPO_NAME = "rex-iptv";
+var LOGO_BASE = "https://live.fanmingming.cn/tv";
+var DEFAULT_EPG_BASE = "https://epg.112114.xyz/";
+var FETCH_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
+var CACHE_TTL_MS = 30 * 60 * 1000;
+var PAGE_SIZE = 30;
+var MAX_LINES_PER_CHANNEL = 10;
+
+var STORAGE_KEYS = {
+  cache: "iptv_channel_cache_v1",
+  settings: "iptv_active_settings_v1",
+  favorites: "iptv_favorites_v1"
+};
+
+var PRESET_MIRRORS = {
+  auto_weishi: [
+    [
+      "https://" + REPO_OWNER + ".github.io/" + REPO_NAME + "/dist/weishi-cctv.m3u",
+      "https://cdn.jsdelivr.net/gh/" + REPO_OWNER + "/" + REPO_NAME + "@main/dist/weishi-cctv.m3u",
+      "https://fastly.jsdelivr.net/gh/" + REPO_OWNER + "/" + REPO_NAME + "@main/dist/weishi-cctv.m3u",
+      "https://raw.githubusercontent.com/" + REPO_OWNER + "/" + REPO_NAME + "/main/dist/weishi-cctv.m3u",
+      "https://live.zbds.top/tv/iptv4.m3u"
+    ]
+  ],
+  auto_all: [
+    [
+      "https://" + REPO_OWNER + ".github.io/" + REPO_NAME + "/dist/all.m3u",
+      "https://cdn.jsdelivr.net/gh/" + REPO_OWNER + "/" + REPO_NAME + "@main/dist/all.m3u",
+      "https://fastly.jsdelivr.net/gh/" + REPO_OWNER + "/" + REPO_NAME + "@main/dist/all.m3u",
+      "https://raw.githubusercontent.com/" + REPO_OWNER + "/" + REPO_NAME + "/main/dist/all.m3u",
+      "https://live.zbds.top/tv/iptv4.m3u"
+    ]
+  ],
+  vbskycn: [
+    [
+      "https://live.zbds.top/tv/iptv4.m3u",
+      "https://cdn.jsdelivr.net/gh/vbskycn/iptv@master/tv/iptv4.m3u",
+      "https://raw.githubusercontent.com/vbskycn/iptv/master/tv/iptv4.m3u"
+    ]
+  ],
+  suxuang: [
+    [
+      "https://cdn.jsdelivr.net/gh/suxuang/myIPTV@main/ipv4.m3u",
+      "https://fastly.jsdelivr.net/gh/suxuang/myIPTV@main/ipv4.m3u",
+      "https://raw.githubusercontent.com/suxuang/myIPTV/main/ipv4.m3u"
+    ]
+  ],
+  iptv_org: [
+    [
+      "https://iptv-org.github.io/iptv/countries/cn.m3u"
+    ]
+  ],
+  merge_public: [
+    [
+      "https://live.zbds.top/tv/iptv4.m3u",
+      "https://cdn.jsdelivr.net/gh/vbskycn/iptv@master/tv/iptv4.m3u",
+      "https://raw.githubusercontent.com/vbskycn/iptv/master/tv/iptv4.m3u"
+    ],
+    [
+      "https://cdn.jsdelivr.net/gh/suxuang/myIPTV@main/ipv4.m3u",
+      "https://raw.githubusercontent.com/suxuang/myIPTV/main/ipv4.m3u"
+    ],
+    [
+      "https://iptv-org.github.io/iptv/countries/cn.m3u"
+    ]
+  ]
+};
+
+var WEISHI_ORDER = [
+  "湖南卫视", "浙江卫视", "江苏卫视", "东方卫视", "北京卫视",
+  "深圳卫视", "广东卫视", "安徽卫视", "山东卫视", "四川卫视",
+  "湖北卫视", "河南卫视", "辽宁卫视", "天津卫视", "东南卫视",
+  "黑龙江卫视", "江西卫视", "河北卫视", "重庆卫视", "贵州卫视",
+  "陕西卫视", "云南卫视", "广西卫视", "吉林卫视", "山西卫视",
+  "甘肃卫视", "海南卫视", "内蒙古卫视", "宁夏卫视", "青海卫视",
+  "新疆卫视", "西藏卫视", "兵团卫视", "延边卫视", "三沙卫视",
+  "厦门卫视", "海峡卫视", "大湾区卫视", "黄河卫视", "农林卫视",
+  "康巴卫视", "安多卫视", "凤凰卫视中文台", "凤凰卫视资讯台", "凤凰卫视香港台"
+];
+
+var WEISHI_RANK = {};
+for (var wi = 0; wi < WEISHI_ORDER.length; wi++) {
+  WEISHI_RANK[WEISHI_ORDER[wi]] = wi;
+}
+
+var ALIAS_MAP = {
+  "beijing satellite tv": "北京卫视",
+  "btv": "北京卫视",
+  "brtv": "北京卫视",
+  "dragon tv": "东方卫视",
+  "shanghai dragon tv": "东方卫视",
+  "hunan satellite tv": "湖南卫视",
+  "hunan tv": "湖南卫视",
+  "zhejiang satellite tv": "浙江卫视",
+  "zhejiang tv": "浙江卫视",
+  "jiangsu satellite tv": "江苏卫视",
+  "jiangsu tv": "江苏卫视",
+  "guangdong satellite tv": "广东卫视",
+  "guangdong tv": "广东卫视",
+  "shenzhen satellite tv": "深圳卫视",
+  "shenzhen tv": "深圳卫视",
+  "anhui satellite tv": "安徽卫视",
+  "anhui tv": "安徽卫视",
+  "shandong satellite tv": "山东卫视",
+  "shandong tv": "山东卫视",
+  "sichuan satellite tv": "四川卫视",
+  "sichuan tv": "四川卫视",
+  "hubei satellite tv": "湖北卫视",
+  "hubei tv": "湖北卫视",
+  "henan satellite tv": "河南卫视",
+  "henan tv": "河南卫视",
+  "liaoning satellite tv": "辽宁卫视",
+  "tianjin satellite tv": "天津卫视",
+  "southeast tv": "东南卫视",
+  "fujian southeast tv": "东南卫视",
+  "heilongjiang satellite tv": "黑龙江卫视",
+  "jiangxi satellite tv": "江西卫视",
+  "hebei satellite tv": "河北卫视",
+  "chongqing satellite tv": "重庆卫视",
+  "guizhou satellite tv": "贵州卫视",
+  "shaanxi satellite tv": "陕西卫视",
+  "yunnan satellite tv": "云南卫视",
+  "guangxi satellite tv": "广西卫视",
+  "jilin satellite tv": "吉林卫视",
+  "shanxi satellite tv": "山西卫视",
+  "gansu satellite tv": "甘肃卫视",
+  "hainan satellite tv": "海南卫视",
+  "inner mongolia satellite tv": "内蒙古卫视",
+  "ningxia satellite tv": "宁夏卫视",
+  "qinghai satellite tv": "青海卫视",
+  "xinjiang satellite tv": "新疆卫视",
+  "tibet satellite tv": "西藏卫视",
+  "bingtuan satellite tv": "兵团卫视",
+  "phoenix chinese": "凤凰卫视中文台",
+  "phoenix infonews": "凤凰卫视资讯台",
+  "凤凰中文": "凤凰卫视中文台",
+  "凤凰资讯": "凤凰卫视资讯台",
+  "凤凰香港": "凤凰卫视香港台",
+  "凤凰卫视": "凤凰卫视中文台",
+  "凤凰卫视台": "凤凰卫视中文台",
+  "上海卫视": "东方卫视",
+  "南方卫视": "大湾区卫视",
+  "旅游卫视": "海南卫视",
+  "cgtn记录": "CGTN纪录"
+};
+
+var CCTV_PAY_SET = {
+  "风云剧场": true, "第一剧场": true, "怀旧剧场": true, "国防军事": true,
+  "兵器科技": true, "风云音乐": true, "风云足球": true, "世界地理": true,
+  "文化精品": true, "电视指南": true, "央视台球": true, "高尔夫网球": true,
+  "女性时尚": true, "卫生健康": true, "发现之旅": true, "老故事": true,
+  "中学生": true, "央视高网": true
+};
+
+var JUNK_NAME_RE = /支持作者|更新说明|公告|公众号|微信|扫码|赞助|打赏|广告|失效|测试频道|通知|免责声明|izbds/i;
+var CCTV_NUM_RE = /^CCTV[\s\-_]*(\d+K|\d+\+?)(?!\d)/i;
+var IPV6_URL_RE = /^https?:\/\/\[[0-9a-fA-F:]+\]/i;
+
+function readSettings(params) {
+  var saved = null;
+  try {
+    saved = Widget.storage.get(STORAGE_KEYS.settings);
+  } catch (e) {
+    saved = null;
+  }
+  var base = (saved && typeof saved === "object") ? saved : {};
+  var p = (params && typeof params === "object") ? params : {};
+  var merged = {
+    sourcePreset: String(p.sourcePreset || base.sourcePreset || "auto_weishi"),
+    customUrls: String(p.customUrls != null ? p.customUrls : (base.customUrls || "")).trim(),
+    customMode: String(p.customMode || base.customMode || "replace"),
+    ipMode: String(p.ipMode || base.ipMode || "ipv4_first"),
+    playerPref: String(p.playerPref || base.playerPref || "auto"),
+    enableEpg: String(p.enableEpg || base.enableEpg || "on"),
+    epgApiBase: String(p.epgApiBase != null ? p.epgApiBase : (base.epgApiBase || "")).trim(),
+    customUserAgent: String(p.customUserAgent != null ? p.customUserAgent : (base.customUserAgent || "")).trim(),
+    customReferer: String(p.customReferer != null ? p.customReferer : (base.customReferer || "")).trim()
+  };
+  if (params && typeof params === "object" && Object.keys(params).length > 0) {
+    try {
+      Widget.storage.set(STORAGE_KEYS.settings, merged);
+    } catch (e) {
+      // Ignore storage quota errors
+    }
+  }
+  return merged;
+}
+
+function getFavoritesMap() {
+  try {
+    var list = Widget.storage.get(STORAGE_KEYS.favorites);
+    if (Array.isArray(list)) {
+      var map = {};
+      for (var i = 0; i < list.length; i++) {
+        if (typeof list[i] === "string" && list[i]) map[list[i]] = true;
+      }
+      return map;
+    }
+  } catch (e) {
+    // Ignore
+  }
+  return {};
+}
+
+function getFavoritesList() {
+  try {
+    var list = Widget.storage.get(STORAGE_KEYS.favorites);
+    if (Array.isArray(list)) {
+      return list.filter(function (x) { return typeof x === "string" && x.length > 0; });
+    }
+  } catch (e) {
+    // Ignore
+  }
+  return [];
+}
+
+function saveFavoritesList(list) {
+  Widget.storage.set(STORAGE_KEYS.favorites, list);
+}
+
+function normalizeChannelName(rawName) {
+  var name = String(rawName || "").trim();
+  if (!name) return "";
+  name = name.replace(/\[[^\]]*\]/g, "");
+  name = name.replace(/（[^）]*）/g, "");
+  name = name.replace(/\([^)]*(?:p|i|hd|sd|4k|8k|geo|backup|备用|高清|超清|标清|蓝光|流畅|测试)[^)]*\)/gi, "");
+  name = name.replace(/【[^】]*】/g, "").trim();
+
+  var aliasKey = name.replace(/\s+(?:hd|sd|fhd|uhd|4k|8k)$/i, "").trim().toLowerCase();
+  if (ALIAS_MAP[aliasKey]) return ALIAS_MAP[aliasKey];
+
+  var m = CCTV_NUM_RE.exec(name);
+  if (m) return "CCTV" + m[1].toUpperCase();
+
+  name = name.replace(/[\s\-_]*(?:超高清|超清|高清|标清|蓝光|流畅|极速|原画|备用\d*|线路\d*|测试\d*|FHD|UHD|HD|SD|1080P|720P|4K|8K)+$/gi, "");
+  name = name.replace(/[\s\-_]+$/, "").trim();
+
+  if (name.indexOf("CCTV-") === 0) name = "CCTV" + name.slice(5);
+  if (name.indexOf("CCTV ") === 0) name = "CCTV" + name.slice(5);
+
+  if (ALIAS_MAP[name.toLowerCase()]) return ALIAS_MAP[name.toLowerCase()];
+  if (ALIAS_MAP[name]) return ALIAS_MAP[name];
+  return name;
+}
+
+function classifyGroup(name, rawGroup) {
+  var g = String(rawGroup || "").trim();
+  if (name.indexOf("卫视") !== -1 || WEISHI_RANK[name] != null) return "卫视频道";
+  if (/^CCTV/i.test(name) || /^CGTN/i.test(name) || CCTV_PAY_SET[name]) return "央视频道";
+  if (/港澳台|香港|台湾|澳门/.test(g) || /翡翠|明珠|无线|TVB|ViuTV|中视|华视|台视|民视|东森|中天|三立|纬来|澳视|港台/.test(name)) {
+    return "港澳台";
+  }
+  if (/地方|省内|北京|上海|广东|湖南|浙江|江苏|山东|四川|福建|河北|河南|辽宁|湖北|陕西/.test(g)) {
+    return "地方频道";
+  }
+  return "其他频道";
+}
+
+function isJunkEntry(name, url) {
+  if (!name || !url) return true;
+  var lower = url.toLowerCase();
+  if (lower.indexOf("http://") !== 0 && lower.indexOf("https://") !== 0) return true;
+  if (JUNK_NAME_RE.test(name)) return true;
+  if (/\.mp4(\?|$)/i.test(lower) && (lower.indexOf("bdstatic.com") !== -1 || name.indexOf("支持") !== -1 || name.indexOf("公告") !== -1)) {
+    return true;
+  }
+  return false;
+}
+
+function parseExtinfAttrs(line) {
+  var attrs = {};
+  var re = /([a-zA-Z0-9_-]+)="([^"]*)"/g;
+  var m;
+  while ((m = re.exec(line)) !== null) {
+    attrs[m[1].toLowerCase()] = m[2];
+  }
+  return attrs;
+}
+
+function parsePlaylistText(text, sourcePriority) {
+  var rawLines = String(text || "").split(/\r?\n/);
+  var items = [];
+  var isM3u = false;
+  for (var k = 0; k < Math.min(rawLines.length, 40); k++) {
+    var probe = rawLines[k].trim();
+    if (probe.indexOf("#EXTM3U") === 0 || probe.indexOf("#EXTINF") === 0) {
+      isM3u = true;
+      break;
+    }
+  }
+
+  if (isM3u) {
+    var pending = null;
+    var pendingUa = "";
+    var pendingRef = "";
+    for (var i = 0; i < rawLines.length; i++) {
+      var line = rawLines[i].trim();
+      if (!line) continue;
+      if (line.indexOf("#EXTINF") === 0) {
+        var attrs = parseExtinfAttrs(line);
+        var commaIdx = line.lastIndexOf(",");
+        var displayName = commaIdx !== -1 ? line.slice(commaIdx + 1).trim() : "";
+        var rawName = displayName || attrs["tvg-name"] || "";
+        pendingUa = attrs["http-user-agent"] || "";
+        pendingRef = attrs["http-referrer"] || attrs["http-referer"] || "";
+        pending = {
+          rawName: rawName,
+          logo: attrs["tvg-logo"] || "",
+          group: attrs["group-title"] || ""
+        };
+      } else if (line.indexOf("#EXTVLCOPT:") === 0) {
+        var opt = line.slice(11).trim();
+        var eqIdx = opt.indexOf("=");
+        if (eqIdx !== -1) {
+          var optKey = opt.slice(0, eqIdx).trim().toLowerCase();
+          var optVal = opt.slice(eqIdx + 1).trim();
+          if (optKey === "http-user-agent") pendingUa = optVal;
+          else if (optKey === "http-referrer" || optKey === "http-referer") pendingRef = optVal;
+        }
+      } else if (line.charAt(0) === "#") {
+        continue;
+      } else if (pending) {
+        if (!isJunkEntry(pending.rawName, line)) {
+          var canonical = normalizeChannelName(pending.rawName);
+          if (canonical) {
+            items.push({
+              name: canonical,
+              group: classifyGroup(canonical, pending.group),
+              logo: pending.logo,
+              url: line,
+              ua: pendingUa,
+              ref: pendingRef,
+              v6: IPV6_URL_RE.test(line),
+              priority: sourcePriority
+            });
+          }
+        }
+        pending = null;
+        pendingUa = "";
+        pendingRef = "";
+      }
+    }
+  } else {
+    var currentGroup = "";
+    for (var j = 0; j < rawLines.length; j++) {
+      var txtLine = rawLines[j].trim();
+      if (!txtLine || txtLine.charAt(0) === "#") continue;
+      if (txtLine.slice(-8) === ",#genre#") {
+        currentGroup = txtLine.slice(0, -8).trim();
+        continue;
+      }
+      var sepIdx = txtLine.indexOf(",");
+      if (sepIdx === -1) continue;
+      var chRaw = txtLine.slice(0, sepIdx).trim();
+      var urlParts = txtLine.slice(sepIdx + 1).split("#");
+      for (var u = 0; u < urlParts.length; u++) {
+        var uStr = urlParts[u].trim();
+        var dollarIdx = uStr.indexOf("$");
+        if (dollarIdx !== -1) uStr = uStr.slice(0, dollarIdx).trim();
+        if (isJunkEntry(chRaw, uStr)) continue;
+        var normName = normalizeChannelName(chRaw);
+        if (normName) {
+          items.push({
+            name: normName,
+            group: classifyGroup(normName, currentGroup),
+            logo: "",
+            url: uStr,
+            ua: "",
+            ref: "",
+            v6: IPV6_URL_RE.test(uStr),
+            priority: sourcePriority
+          });
+        }
+      }
+    }
+  }
+  return items;
+}
+
+async function fetchFirstAvailable(mirrorList) {
+  var lastErr = null;
+  for (var i = 0; i < mirrorList.length; i++) {
+    var url = mirrorList[i];
+    try {
+      var resp = await Widget.http.request({
+        url: url,
+        method: "GET",
+        timeout: 15,
+        decodable: false,
+        headers: { "User-Agent": FETCH_UA }
+      });
+      var text = typeof resp.data === "string" ? resp.data : String(resp.data || "");
+      if (text && text.length > 20) {
+        return { text: text, url: url };
+      }
+    } catch (e) {
+      lastErr = e;
+      console.warn("Mirror fetch failed:", url, String(e && e.message ? e.message : e));
+    }
+  }
+  throw new Error("直播源拉取失败：" + (lastErr && lastErr.message ? lastErr.message : "所有镜像均不可达"));
+}
+
+function parseCustomUrlList(raw) {
+  if (!raw) return [];
+  return raw
+    .split(/[\r\n,]+/)
+    .map(function (s) { return s.trim(); })
+    .filter(function (s) { return /^https?:\/\//i.test(s); });
+}
+
+function channelSortComparator(a, b) {
+  var groupRank = { "卫视频道": 0, "央视频道": 1, "港澳台": 2, "地方频道": 3, "其他频道": 4 };
+  var ga = groupRank[a.g] != null ? groupRank[a.g] : 9;
+  var gb = groupRank[b.g] != null ? groupRank[b.g] : 9;
+  if (ga !== gb) return ga - gb;
+
+  if (a.g === "卫视频道") {
+    var ra = WEISHI_RANK[a.n] != null ? WEISHI_RANK[a.n] : 999;
+    var rb = WEISHI_RANK[b.n] != null ? WEISHI_RANK[b.n] : 999;
+    if (ra !== rb) return ra - rb;
+  }
+
+  if (a.g === "央视频道") {
+    var ma = /^CCTV(\d+)(\+?)$/i.exec(a.n);
+    var mb = /^CCTV(\d+)(\+?)$/i.exec(b.n);
+    if (ma && mb) {
+      var na = Number(ma[1]);
+      var nb = Number(mb[1]);
+      if (na !== nb) return na - nb;
+      return (ma[2] ? 1 : 0) - (mb[2] ? 1 : 0);
+    }
+    if (ma && !mb) return -1;
+    if (!ma && mb) return 1;
+  }
+
+  return a.n.localeCompare(b.n, "zh-CN");
+}
+
+function sortLines(lines, ipMode) {
+  var filtered = ipMode === "ipv4_only"
+    ? lines.filter(function (l) { return !l.v6; })
+    : lines.slice();
+
+  if (ipMode === "all") return filtered;
+
+  filtered.sort(function (a, b) {
+    var v6a = a.v6 ? 1 : 0;
+    var v6b = b.v6 ? 1 : 0;
+    if (v6a !== v6b) return v6a - v6b;
+    if (a.priority !== b.priority) return a.priority - b.priority;
+    var hlsA = /\.m3u8/i.test(a.url) ? 0 : 1;
+    var hlsB = /\.m3u8/i.test(b.url) ? 0 : 1;
+    if (hlsA !== hlsB) return hlsA - hlsB;
+    var httpsA = a.url.indexOf("https://") === 0 ? 0 : 1;
+    var httpsB = b.url.indexOf("https://") === 0 ? 0 : 1;
+    return httpsA - httpsB;
+  });
+  return filtered;
+}
+
+function buildLogoUrl(name, group, upstreamLogo) {
+  if (group === "卫视频道" || group === "央视频道") {
+    return LOGO_BASE + "/" + encodeURIComponent(name) + ".png";
+  }
+  if (upstreamLogo && /^https?:\/\//i.test(upstreamLogo)) {
+    return upstreamLogo;
+  }
+  return LOGO_BASE + "/" + encodeURIComponent(name) + ".png";
+}
+
+function makeSourceSignature(settings) {
+  return [
+    settings.sourcePreset,
+    settings.customUrls,
+    settings.customMode,
+    settings.ipMode
+  ].join("|");
+}
+
+async function loadAllChannels(settings, forceRefresh) {
+  var sig = makeSourceSignature(settings);
+  if (!forceRefresh) {
+    try {
+      var cached = Widget.storage.get(STORAGE_KEYS.cache);
+      if (
+        cached &&
+        cached.signature === sig &&
+        Array.isArray(cached.channels) &&
+        cached.channels.length > 0 &&
+        (Date.now() - Number(cached.fetchedAt || 0)) < CACHE_TTL_MS
+      ) {
+        return cached.channels;
+      }
+    } catch (e) {
+      // Ignore cache read failure
+    }
+  }
+
+  var customList = parseCustomUrlList(settings.customUrls);
+  var fetchGroups = [];
+
+  if (customList.length > 0) {
+    for (var c = 0; c < customList.length; c++) {
+      fetchGroups.push([customList[c]]);
+    }
+    if (settings.customMode === "merge") {
+      var presetGroups = PRESET_MIRRORS[settings.sourcePreset] || PRESET_MIRRORS.auto_weishi;
+      for (var p = 0; p < presetGroups.length; p++) {
+        fetchGroups.push(presetGroups[p]);
+      }
+    }
+  } else {
+    fetchGroups = PRESET_MIRRORS[settings.sourcePreset] || PRESET_MIRRORS.auto_weishi;
+  }
+
+  var rawItems = [];
+  var errors = [];
+
+  for (var idx = 0; idx < fetchGroups.length; idx++) {
+    try {
+      var res = await fetchFirstAvailable(fetchGroups[idx]);
+      var parsed = parsePlaylistText(res.text, idx);
+      for (var r = 0; r < parsed.length; r++) {
+        rawItems.push(parsed[r]);
+      }
+      console.log("Loaded playlist:", res.url, "entries:", parsed.length);
+    } catch (err) {
+      errors.push(String(err && err.message ? err.message : err));
+    }
+  }
+
+  if (rawItems.length === 0) {
+    throw new Error("未能加载任何直播频道，请检查网络或切换内置源。" + (errors.length ? " 详情：" + errors[0] : ""));
+  }
+
+  var map = {};
+  for (var i = 0; i < rawItems.length; i++) {
+    var it = rawItems[i];
+    if (!map[it.name]) {
+      map[it.name] = {
+        n: it.name,
+        g: it.group,
+        l: it.logo,
+        urlSet: {},
+        lines: []
+      };
+    } else {
+      if ((map[it.name].g === "其他频道" || map[it.name].g === "地方频道") && (it.group === "卫视频道" || it.group === "央视频道" || it.group === "港澳台")) {
+        map[it.name].g = it.group;
+      }
+      if (!map[it.name].l && it.logo) {
+        map[it.name].l = it.logo;
+      }
+    }
+    if (!map[it.name].urlSet[it.url]) {
+      map[it.name].urlSet[it.url] = true;
+      map[it.name].lines.push({
+        url: it.url,
+        ua: it.ua,
+        ref: it.ref,
+        v6: it.v6,
+        priority: it.priority
+      });
+    }
+  }
+
+  var channels = [];
+  var names = Object.keys(map);
+  for (var j = 0; j < names.length; j++) {
+    var entry = map[names[j]];
+    var sortedLines = sortLines(entry.lines, settings.ipMode).slice(0, MAX_LINES_PER_CHANNEL);
+    if (sortedLines.length === 0) continue;
+    var compactLines = sortedLines.map(function (ln) {
+      return [ln.url, ln.ua || "", ln.ref || "", ln.v6 ? 1 : 0];
+    });
+    channels.push({
+      n: entry.n,
+      g: entry.g,
+      l: buildLogoUrl(entry.n, entry.g, entry.l),
+      u: compactLines
+    });
+  }
+
+  channels.sort(channelSortComparator);
+
+  try {
+    Widget.storage.set(STORAGE_KEYS.cache, {
+      signature: sig,
+      fetchedAt: Date.now(),
+      channels: channels
+    });
+  } catch (e) {
+    console.warn("Skip saving oversized channel cache:", String(e && e.message ? e.message : e));
+  }
+
+  return channels;
+}
+
+function resolvePlayerType(url, playerPref) {
+  if (playerPref === "system") return "system";
+  if (playerPref === "app") return "app";
+  return /\.m3u8(\?|$)/i.test(String(url || "")) ? "system" : "app";
+}
+
+function buildHeaders(lineUa, lineRef, settings) {
+  var headers = {};
+  var ua = settings.customUserAgent || lineUa || "";
+  var ref = settings.customReferer || lineRef || "";
+  if (ua) headers["User-Agent"] = ua;
+  if (ref) headers["Referer"] = ref;
+  return Object.keys(headers).length > 0 ? headers : null;
+}
+
+function makeChannelLink(channelName) {
+  return "rex-iptv://channel/" + encodeURIComponent(channelName);
+}
+
+function parseChannelLink(link) {
+  var prefix = "rex-iptv://channel/";
+  if (typeof link !== "string" || link.indexOf(prefix) !== 0) return "";
+  try {
+    return decodeURIComponent(link.slice(prefix.length));
+  } catch (e) {
+    return link.slice(prefix.length);
+  }
+}
+
+function toListItem(ch, settings, favMap) {
+  var primary = ch.u[0];
+  var primaryUrl = primary[0];
+  var primaryHeaders = buildHeaders(primary[1], primary[2], settings);
+  var isFav = Boolean(favMap[ch.n]);
+  var v4Count = 0;
+  var v6Count = 0;
+  for (var i = 0; i < ch.u.length; i++) {
+    if (ch.u[i][3]) v6Count++;
+    else v4Count++;
+  }
+  var protoHint = v4Count > 0 && v6Count > 0 ? "IPv4/IPv6" : (v6Count > 0 ? "IPv6" : "IPv4");
+  var subtitle = ch.g + " · " + ch.u.length + " 条线路 · " + protoHint;
+
+  var item = {
+    id: "ch:" + ch.n,
+    type: "url",
+    mediaType: "tv",
+    title: ch.n,
+    subtitle: subtitle,
+    genreTitle: ch.g,
+    coverUrl: ch.l,
+    posterPath: ch.l,
+    backdropPath: ch.l,
+    coverRatio: 1.77,
+    videoUrl: primaryUrl,
+    playerType: resolvePlayerType(primaryUrl, settings.playerPref),
+    link: makeChannelLink(ch.n),
+    actions: [
+      {
+        id: "toggle_favorite",
+        title: isFav ? "取消频道收藏" : "加入我的收藏",
+        functionName: "toggleFavorite"
+      }
+    ]
+  };
+  if (primaryHeaders) {
+    item.customHeaders = primaryHeaders;
+  }
+  return item;
+}
+
+function paginate(list, pageParam) {
+  var page = Number(pageParam) || 1;
+  if (page < 1) page = 1;
+  var start = (page - 1) * PAGE_SIZE;
+  if (start >= list.length) return [];
+  return list.slice(start, start + PAGE_SIZE);
+}
+
+function getBeijingDateAndTime() {
+  var now = new Date(Date.now() + 8 * 3600 * 1000);
+  var y = now.getUTCFullYear();
+  var m = String(now.getUTCMonth() + 1).padStart(2, "0");
+  var d = String(now.getUTCDate()).padStart(2, "0");
+  var hh = String(now.getUTCHours()).padStart(2, "0");
+  var mm = String(now.getUTCMinutes()).padStart(2, "0");
+  return {
+    date: y + "-" + m + "-" + d,
+    time: hh + ":" + mm
+  };
+}
+
+function buildEpgQueryCandidates(channelName) {
+  var list = [channelName];
+  if (channelName === "凤凰卫视中文台") list.push("凤凰中文");
+  else if (channelName === "凤凰卫视资讯台") list.push("凤凰资讯");
+  else if (channelName === "凤凰卫视香港台") list.push("凤凰香港");
+  else if (/^CCTV(\d+)$/i.test(channelName)) {
+    list.push("CCTV-" + channelName.slice(4));
+  }
+  return list;
+}
+
+async function fetchChannelEpg(channelName, settings) {
+  if (settings.enableEpg === "off") return null;
+  var base = settings.epgApiBase || DEFAULT_EPG_BASE;
+  var sep = base.indexOf("?") === -1 ? "?" : "&";
+  var bj = getBeijingDateAndTime();
+  var candidates = buildEpgQueryCandidates(channelName);
+
+  for (var i = 0; i < candidates.length; i++) {
+    var url = base + sep + "ch=" + encodeURIComponent(candidates[i]) + "&date=" + encodeURIComponent(bj.date);
+    try {
+      var resp = await Widget.http.request({
+        url: url,
+        method: "GET",
+        timeout: 6,
+        headers: {
+          "User-Agent": FETCH_UA,
+          "Accept": "application/json"
+        }
+      });
+      var data = resp.data;
+      if (typeof data === "string") {
+        try {
+          data = JSON.parse(data);
+        } catch (parseErr) {
+          data = null;
+        }
+      }
+      if (data && Array.isArray(data.epg_data) && data.epg_data.length > 0) {
+        return {
+          date: data.date || bj.date,
+          nowTime: bj.time,
+          programs: data.epg_data
+        };
+      }
+    } catch (e) {
+      console.warn("EPG request failed:", url, String(e && e.message ? e.message : e));
+    }
+  }
+  return null;
+}
+
+function formatEpgSummary(epg) {
+  if (!epg || !Array.isArray(epg.programs) || epg.programs.length === 0) {
+    return { nowText: "", descText: "" };
+  }
+  var nowTime = epg.nowTime;
+  var currentIdx = -1;
+  for (var i = 0; i < epg.programs.length; i++) {
+    var prog = epg.programs[i];
+    if (!prog || !prog.start || !prog.end) continue;
+    if (prog.start <= nowTime && nowTime < prog.end) {
+      currentIdx = i;
+      break;
+    }
+  }
+
+  var nowText = "";
+  var lines = ["【今日节目单 · " + epg.date + " 北京时间】"];
+  if (currentIdx !== -1) {
+    var cur = epg.programs[currentIdx];
+    nowText = "正在播出：" + cur.title + " (" + cur.start + "-" + cur.end + ")";
+    lines.push("▶ 正在播出：" + cur.start + "-" + cur.end + "  " + cur.title);
+    if (currentIdx + 1 < epg.programs.length) {
+      var next = epg.programs[currentIdx + 1];
+      lines.push("⏭ 即将播出：" + next.start + "-" + next.end + "  " + next.title);
+    }
+    lines.push("");
+    var startIdx = Math.max(0, currentIdx - 1);
+    var endIdx = Math.min(epg.programs.length, currentIdx + 12);
+    for (var j = startIdx; j < endIdx; j++) {
+      var p = epg.programs[j];
+      var prefix = j === currentIdx ? "● " : "  ";
+      lines.push(prefix + p.start + "-" + p.end + "  " + p.title);
+    }
+  } else {
+    var limit = Math.min(epg.programs.length, 15);
+    for (var k = 0; k < limit; k++) {
+      var item = epg.programs[k];
+      lines.push("  " + item.start + "-" + item.end + "  " + item.title);
+    }
+  }
+
+  return {
+    nowText: nowText,
+    descText: lines.join("\n")
+  };
+}
+
+function describeLineTag(lineArr, index) {
+  var url = lineArr[0];
+  var ua = lineArr[1];
+  var v6 = Boolean(lineArr[3]);
+  var parts = [];
+  if (index === 0) parts.push("默认");
+  parts.push(/\.m3u8(\?|$)/i.test(url) ? "HLS" : "HTTP");
+  parts.push(v6 ? "IPv6" : "IPv4");
+  if (url.indexOf("https://") === 0) parts.push("HTTPS");
+  if (ua) parts.push("专用UA");
+  return parts.join(" · ");
+}
+
+async function loadWeishi(params) {
+  var settings = readSettings(params);
+  var channels = await loadAllChannels(settings, false);
+  var filtered = channels.filter(function (ch) { return ch.g === "卫视频道"; });
+  var favMap = getFavoritesMap();
+  return paginate(filtered, params && params.page).map(function (ch) {
+    return toListItem(ch, settings, favMap);
+  });
+}
+
+async function loadCctv(params) {
+  var settings = readSettings(params);
+  var channels = await loadAllChannels(settings, false);
+  var filtered = channels.filter(function (ch) { return ch.g === "央视频道"; });
+  var favMap = getFavoritesMap();
+  return paginate(filtered, params && params.page).map(function (ch) {
+    return toListItem(ch, settings, favMap);
+  });
+}
+
+async function loadByGroup(params) {
+  var settings = readSettings(params);
+  var channels = await loadAllChannels(settings, false);
+  var targetGroup = String((params && params.group) || "ALL");
+  var filtered = targetGroup === "ALL"
+    ? channels
+    : channels.filter(function (ch) { return ch.g === targetGroup; });
+  var favMap = getFavoritesMap();
+  return paginate(filtered, params && params.page).map(function (ch) {
+    return toListItem(ch, settings, favMap);
+  });
+}
+
+async function loadFavorites(params) {
+  var settings = readSettings(params);
+  var favList = getFavoritesList();
+  if (favList.length === 0) return [];
+  var channels = await loadAllChannels(settings, false);
+  var byName = {};
+  for (var i = 0; i < channels.length; i++) {
+    byName[channels[i].n] = channels[i];
+  }
+  var favMap = getFavoritesMap();
+  var out = [];
+  for (var j = 0; j < favList.length; j++) {
+    var ch = byName[favList[j]];
+    if (ch) out.push(toListItem(ch, settings, favMap));
+  }
+  return out;
+}
+
+async function search(params) {
+  var keyword = String((params && params.keyword) || "").trim().toLowerCase();
+  if (!keyword) return [];
+  var settings = readSettings(params);
+  var channels = await loadAllChannels(settings, false);
+  var matched = channels.filter(function (ch) {
+    return ch.n.toLowerCase().indexOf(keyword) !== -1 || ch.g.toLowerCase().indexOf(keyword) !== -1;
+  });
+  var favMap = getFavoritesMap();
+  return paginate(matched, params && params.page).map(function (ch) {
+    return toListItem(ch, settings, favMap);
+  });
+}
+
+async function loadDetail(link) {
+  var channelName = parseChannelLink(link);
+  if (!channelName) {
+    throw new Error("无法识别的频道链接：" + String(link || ""));
+  }
+
+  var settings = readSettings(null);
+  var channels = await loadAllChannels(settings, false);
+  var channel = null;
+  for (var i = 0; i < channels.length; i++) {
+    if (channels[i].n === channelName) {
+      channel = channels[i];
+      break;
+    }
+  }
+  if (!channel) {
+    throw new Error("当前订阅源中未找到频道：" + channelName);
+  }
+
+  var epg = await fetchChannelEpg(channel.n, settings);
+  var epgInfo = formatEpgSummary(epg);
+
+  var episodeItems = channel.u.map(function (ln, idx) {
+    var epUrl = ln[0];
+    var epHeaders = buildHeaders(ln[1], ln[2], settings);
+    var ep = {
+      id: "line:" + channel.n + ":" + (idx + 1),
+      type: "url",
+      title: "线路 " + (idx + 1) + " (" + describeLineTag(ln, idx) + ")",
+      episode: idx + 1,
+      coverUrl: channel.l,
+      posterPath: channel.l,
+      coverRatio: 1.77,
+      videoUrl: epUrl,
+      playerType: resolvePlayerType(epUrl, settings.playerPref)
+    };
+    if (epHeaders) {
+      ep.customHeaders = epHeaders;
+    }
+    return ep;
+  });
+
+  var favMap = getFavoritesMap();
+  var relatedItems = [];
+  for (var r = 0; r < channels.length && relatedItems.length < 8; r++) {
+    if (channels[r].g === channel.g && channels[r].n !== channel.n) {
+      relatedItems.push(toListItem(channels[r], settings, favMap));
+    }
+  }
+
+  var primary = channel.u[0];
+  var primaryHeaders = buildHeaders(primary[1], primary[2], settings);
+  var baseDesc = "分组：" + channel.g + " | 可用线路：" + channel.u.length + " 条（若当前线路卡顿，请切换下方其他线路）";
+  var fullDesc = epgInfo.descText ? (epgInfo.descText + "\n\n" + baseDesc) : baseDesc;
+
+  var detail = {
+    id: "ch:" + channel.n,
+    type: "url",
+    mediaType: "tv",
+    link: link,
+    title: channel.n,
+    subtitle: epgInfo.nowText || (channel.g + " · " + channel.u.length + " 条线路"),
+    description: fullDesc,
+    genreTitle: channel.g,
+    coverUrl: channel.l,
+    posterPath: channel.l,
+    backdropPath: channel.l,
+    coverRatio: 1.77,
+    videoUrl: primary[0],
+    playerType: resolvePlayerType(primary[0], settings.playerPref),
+    episodeItems: episodeItems,
+    relatedItems: relatedItems,
+    actions: [
+      {
+        id: "toggle_favorite",
+        title: favMap[channel.n] ? "取消频道收藏" : "加入我的收藏",
+        functionName: "toggleFavorite"
+      }
+    ]
+  };
+  if (primaryHeaders) {
+    detail.customHeaders = primaryHeaders;
+  }
+  return detail;
+}
+
+function toggleFavorite(params) {
+  var rawId = String((params && params.itemId) || "");
+  var name = rawId.indexOf("ch:") === 0 ? rawId.slice(3) : rawId;
+  if (!name) return { message: "未识别的频道" };
+
+  var list = getFavoritesList();
+  var idx = list.indexOf(name);
+  if (idx !== -1) {
+    list.splice(idx, 1);
+    saveFavoritesList(list);
+    return { message: "已从收藏移除：" + name, refresh: true };
+  }
+  list.unshift(name);
+  saveFavoritesList(list);
+  return { message: "已收藏频道：" + name, refresh: true };
+}
+
+async function refreshSources(params) {
+  try {
+    Widget.storage.remove(STORAGE_KEYS.cache);
+  } catch (e) {
+    // Ignore
+  }
+  var settings = readSettings(params);
+  var channels = await loadAllChannels(settings, true);
+  return {
+    message: "已刷新直播源，共加载 " + channels.length + " 个频道",
+    refresh: true
+  };
+}
