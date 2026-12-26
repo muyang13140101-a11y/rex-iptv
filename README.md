@@ -12,7 +12,7 @@
 | 模块 | 首选：GitHub Pages 直连 | 备用：jsDelivr CDN 镜像 |
 | --- | --- | --- |
 | **同步卫视 · 央视 IPTV** (`v1.6.0`) | `https://muyang13140101-a11y.github.io/rex-iptv/rex-iptv-weishi.js` | `https://cdn.jsdelivr.net/gh/muyang13140101-a11y/rex-iptv@main/rex-iptv-weishi.js` |
-| **主流影视奖项** (`v1.3.0`) | `https://muyang13140101-a11y.github.io/rex-iptv/rex-awards.js` | `https://cdn.jsdelivr.net/gh/muyang13140101-a11y/rex-iptv@main/rex-awards.js` |
+| **主流影视奖项** (`v1.4.0`) | `https://muyang13140101-a11y.github.io/rex-iptv/rex-awards.js` | `https://cdn.jsdelivr.net/gh/muyang13140101-a11y/rex-iptv@main/rex-awards.js` |
 
 其他可用数据直链：
 - IPTV 精简源（卫视 + 央视）：`https://muyang13140101-a11y.github.io/rex-iptv/dist/weishi-cctv.m3u`
@@ -70,9 +70,9 @@
 
 - **全部奖项（三级浏览）**：
   1. **一级界面（奖项横卡）**：12 大奖项 16:9 横卡片，展示每个奖项的专属图标与名称。
-  2. **二级界面（年份横卡）**：点击任意奖项进入全部历史年份（1929–2027）的 16:9 年份横卡片。
+  2. **二级界面（年份横卡）**：点击任意奖项（通过 `relatedItems` 年份卡片或 `genreItems`「全部年份横卡」全屏视图）或直接进入任意独立奖项入口，即刻 0ms 展示全部历史年份（1929–2027）的 16:9 年份横卡片。
   3. **三级界面（获奖海报）**：点击任意年份进入该年份的 TMDB 影视海报列表，作品标题下方仅显示单个奖项名称（如 `最佳摄影`、`最佳限定剧`、`最佳剧情剧集`）。
-- **快捷专场入口**：`奥斯卡金像奖`、`艾美奖`、`英国学院奖 (BAFTA)`、`金球奖`、`欧洲三大电影节`、`华语三大奖`、`评论家选择 · 演员工会` 及全局搜索。
+- **12 个独立奖项专场入口**：奥斯卡金像奖、艾美奖、英国学院奖、金球奖、戛纳、威尼斯、柏林、金马、香港金像、中国金鸡、评论家选择、演员工会（内置动态历史年份下拉与单项奖筛选）及全局搜索。
 - **每周自动同步**：GitHub Actions（`.github/workflows/sync-awards.yml`）每周一北京时间 12:00 自动从 Wikidata 同步更新 `dist/awards/`。
 
 ---

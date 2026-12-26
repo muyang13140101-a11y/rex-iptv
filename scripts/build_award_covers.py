@@ -224,6 +224,51 @@ html, body {{ width:{total_w}px; height:{total_h}px; overflow:hidden; background
     return html, total_w, total_h
 
 
+def build_portraits_sheet_html(cols: int = 4) -> Tuple[str, int, int]:
+    rows = (len(AWARD_STYLES) + cols - 1) // cols
+    total_w = cols * 400
+    total_h = rows * 600
+    blocks = []
+    for idx, (aid, title, en, c1, c2, accent, gtop, gbot) in enumerate(AWARD_STYLES):
+        emblem = EMBLEMS[aid].replace("url(#g)", f"url(#pg_{idx})")
+        fs = 38 if len(title) <= 5 else 32
+        blocks.append(f"""
+        <div class="pcard" style="background:
+          radial-gradient(circle at 50% 34%, {accent}33 0%, transparent 56%),
+          radial-gradient(circle at 80% 82%, {accent}1E 0%, transparent 50%),
+          linear-gradient(155deg, {c1} 0%, {c2} 100%);">
+          <svg class="pemblem" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="pg_{idx}" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="{gtop}"/>
+                <stop offset="50%" stop-color="{accent}"/>
+                <stop offset="100%" stop-color="{gbot}"/>
+              </linearGradient>
+            </defs>
+            {emblem}
+          </svg>
+          <div class="ptitle" style="font-size:{fs}px">{title}</div>
+          <div class="pen" style="color:{accent}">{en}</div>
+        </div>""")
+    body = "\n".join(blocks)
+    html = f"""<!doctype html>
+<html><head><meta charset="utf-8"><style>
+* {{ margin:0; padding:0; box-sizing:border-box; }}
+html, body {{ width:{total_w}px; height:{total_h}px; overflow:hidden; background:#0b0b10; }}
+.grid {{ display:grid; grid-template-columns: repeat({cols}, 400px); grid-auto-rows: 600px; width:{total_w}px; }}
+.pcard {{
+  width:400px; height:600px; position:relative; overflow:hidden;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding: 0 28px; gap: 16px; text-align:center;
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif;
+}}
+.pemblem {{ width:136px; height:136px; margin-bottom:8px; filter: drop-shadow(0 12px 28px rgba(0,0,0,0.48)); }}
+.ptitle {{ font-weight:700; color:#F8FAFC; letter-spacing:2px; line-height:1.2; text-shadow:0 6px 24px rgba(0,0,0,0.45); }}
+.pen {{ font-size:13px; font-weight:600; letter-spacing:2.6px; opacity:0.9; }}
+</style></head><body><div class="grid">{body}</div></body></html>"""
+    return html, total_w, total_h
+
+
 def build_years_sheet_html(years: List[int], cols: int = 4, rows: int = 5) -> Tuple[str, int, int]:
     total_w = cols * 640
     total_h = rows * 360
@@ -232,7 +277,7 @@ def build_years_sheet_html(years: List[int], cols: int = 4, rows: int = 5) -> Tu
         c1 = "#221A10" if y >= 2000 else ("#1E1812" if y >= 1970 else "#1A1514")
         cells.append(f"""
         <div class="ycard" style="background:
-          radial-gradient(circle at 50% 42%, rgba(229,185,92,0.22) 0%, rgba(229,185,92,0.04) 48%, transparent 72%),
+          radial-gradient(circle at 50% 44%, rgba(229,185,92,0.22) 0%, rgba(229,185,92,0.04) 48%, transparent 72%),
           linear-gradient(135deg, {c1} 0%, #0D0E14 100%);">
           <div class="year">{y}</div>
         </div>""")
@@ -247,10 +292,10 @@ html, body {{ width:{total_w}px; height:{total_h}px; overflow:hidden; background
   font-family: "Segoe UI", "Bahnschrift", "Microsoft YaHei UI", sans-serif;
 }}
 .year {{
-  font-size:138px; font-weight:800; letter-spacing:8px; line-height:1;
+  font-size:90px; font-weight:800; letter-spacing:3px; line-height:1;
   background: linear-gradient(180deg, #FFF3CE 0%, #E5B95C 60%, #A97724 100%);
   -webkit-background-clip: text; color: transparent;
-  filter: drop-shadow(0 12px 30px rgba(0,0,0,0.5));
+  filter: drop-shadow(0 10px 24px rgba(0,0,0,0.5));
 }}
 </style></head><body><div class="grid">{grid_html}</div></body></html>"""
     return html, total_w, total_h
@@ -290,6 +335,22 @@ def main() -> int:
                 crop = sheet.crop((c * 640, r * 360, (c + 1) * 640, (r + 1) * 360)).convert("RGB")
                 crop.save(OUT_COVERS / f"c_{aid}.jpg", format="JPEG", quality=90, optimize=True)
         print(f"[COVERS] Rendered {len(AWARD_STYLES)} horizontal award cards in {OUT_COVERS}")
+
+        # 2b) All 12 Award Portrait Detail Posters in 1 4x3 sprite sheet (1600x1800)
+        cols_p = 4
+        p_html_str, pw, ph = build_portraits_sheet_html(cols=cols_p)
+        portraits_html = tmp / "portraits_sheet.html"
+        portraits_png = tmp / "portraits_sheet.png"
+        portraits_html.write_text(p_html_str, encoding="utf-8")
+        run_edge_shot(edge, portraits_html, portraits_png, pw, ph)
+        with Image.open(portraits_png) as psheet:
+            assert psheet.size == (pw, ph), f"Expected portraits sheet {(pw, ph)}, got {psheet.size}"
+            for idx, row in enumerate(AWARD_STYLES):
+                aid = row[0]
+                r, c = divmod(idx, cols_p)
+                crop = psheet.crop((c * 400, r * 600, (c + 1) * 400, (r + 1) * 600)).convert("RGB")
+                crop.save(OUT_COVERS / f"p_{aid}.jpg", format="JPEG", quality=90, optimize=True)
+        print(f"[PORTRAITS] Rendered {len(AWARD_STYLES)} portrait award posters in {OUT_COVERS}")
 
         # 3) All 99 Year Horizontal Cards (1929-2027) in 5 chunks of 4x5 sprite sheets (2560x1800)
         years = list(range(1929, 2028))
