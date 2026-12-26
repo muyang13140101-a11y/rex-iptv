@@ -12,7 +12,7 @@
 | 模块 | 首选：GitHub Pages 直连 | 备用：jsDelivr CDN 镜像 |
 | --- | --- | --- |
 | **同步卫视 · 央视 IPTV** (`v1.6.0`) | `https://muyang13140101-a11y.github.io/rex-iptv/rex-iptv-weishi.js` | `https://cdn.jsdelivr.net/gh/muyang13140101-a11y/rex-iptv@main/rex-iptv-weishi.js` |
-| **主流影视奖项** (`v1.1.0`) | `https://muyang13140101-a11y.github.io/rex-iptv/rex-awards.js` | `https://cdn.jsdelivr.net/gh/muyang13140101-a11y/rex-iptv@main/rex-awards.js` |
+| **主流影视奖项** (`v1.2.0`) | `https://muyang13140101-a11y.github.io/rex-iptv/rex-awards.js` | `https://cdn.jsdelivr.net/gh/muyang13140101-a11y/rex-iptv@main/rex-awards.js` |
 
 其他可用数据直链：
 - IPTV 精简源（卫视 + 央视）：`https://muyang13140101-a11y.github.io/rex-iptv/dist/weishi-cctv.m3u`
