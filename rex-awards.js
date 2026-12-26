@@ -1,13 +1,13 @@
 var WidgetMetadata = {
   id: "com.muyang.rex.awards",
   title: "主流影视奖项",
-  version: "1.2.0",
+  version: "1.3.0",
   requiredVersion: "0.0.7",
   contentType: "video",
-  description: "按「奖项 → 年份 → 单个奖项」三级浏览 12 大主流影视奖项全部历史年份的获奖作品（仅含作品/导演/编剧/摄影/剪辑/配乐/视效/群像等非个人表演奖），自动对接 Rex 内置 TMDB 拉取全界面高清海报与简介。",
+  description: "按「奖项横卡 → 年份横卡 → 单个奖项获奖海报」三级浏览 12 大主流影视奖项全部历史年份的获奖作品（仅含作品/导演/编剧/摄影/剪辑/配乐/视效/群像等非个人表演奖），自动对接 Rex 内置 TMDB 拉取高清海报与简介。",
   author: "muyang13140101-a11y",
   site: "https://github.com/muyang13140101-a11y/rex-iptv",
-  iconurl: "https://muyang13140101-a11y.github.io/rex-iptv/dist/awards/covers/p_oscars.jpg?v=20261226a1",
+  iconurl: "https://muyang13140101-a11y.github.io/rex-iptv/dist/awards/icon.png?v=20261227a2",
   detailCacheDuration: 3600,
   continuousPlay: false,
   globalParams: [
@@ -297,8 +297,9 @@ var WidgetMetadata = {
 
 var REPO_OWNER = "muyang13140101-a11y";
 var REPO_NAME = "rex-iptv";
-var COVER_VERSION = "20261226a1";
+var COVER_VERSION = "20261227a2";
 var COVER_BASE = "https://" + REPO_OWNER + ".github.io/" + REPO_NAME + "/dist/awards/covers";
+var YEAR_COVER_BASE = "https://" + REPO_OWNER + ".github.io/" + REPO_NAME + "/dist/awards/years";
 var TMDB_IMG_POSTER = "https://image.tmdb.org/t/p/w500";
 var TMDB_IMG_BACKDROP = "https://image.tmdb.org/t/p/w1280";
 
@@ -327,7 +328,6 @@ var AWARD_META = {
 var PAGE_SIZE = 24;
 var CACHE_TTL_MS = 6 * 3600 * 1000;
 var TMDB_BATCH_SIZE = 8;
-var MAX_YEARS_COVER_HYDRATE = 24;
 var FETCH_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
 var MIRROR_BASES = {
@@ -358,9 +358,12 @@ function writeJsonStorage(key, val) {
 function getAwardCovers(aid) {
   var v = "?v=" + COVER_VERSION;
   return {
-    portrait: COVER_BASE + "/p_" + aid + ".jpg" + v,
     landscape: COVER_BASE + "/c_" + aid + ".jpg" + v
   };
+}
+
+function getYearCover(year) {
+  return YEAR_COVER_BASE + "/y_" + year + ".jpg?v=" + COVER_VERSION;
 }
 
 function readSettings(params) {
@@ -551,7 +554,7 @@ async function queryAndFormat(records, opts) {
   return hydrateTmdbItems(paged, opts.tmdbCover !== "off");
 }
 
-// Level 1: 12 Award Body Cards (frameless self-hosted covers)
+// Level 1: 12 Award Body Horizontal 16:9 Cards (emblem + award name)
 async function loadAwardsHome(params) {
   readSettings(params);
   return ALL_AWARD_IDS.map(function (aid) {
@@ -565,9 +568,10 @@ async function loadAwardsHome(params) {
       subtitle: meta.desc,
       genreTitle: meta.short,
       description: meta.name + "（" + meta.en + "）\n" + meta.desc + "\n点击进入按年份浏览历届获奖作品。",
-      coverUrl: covers.portrait,
-      posterPath: covers.portrait,
-      detailPoster: covers.portrait,
+      coverRatio: 1.77,
+      coverUrl: covers.landscape,
+      posterPath: covers.landscape,
+      detailPoster: covers.landscape,
       backdropPath: covers.landscape
     };
   });
@@ -591,7 +595,7 @@ async function loadDetail(link) {
   var awardCovers = getAwardCovers(aid);
   var rows = await fetchAwardsList([aid], settings.dataMirror);
 
-  // Level 2: award:<id> -> list of years (descending), each card uses that year's top winner TMDB cover!
+  // Level 2: award:<id> -> ALL years (descending) as horizontal 16:9 year cards
   if (!yearStr) {
     var byYear = {};
     for (var i = 0; i < rows.length; i++) {
@@ -602,60 +606,40 @@ async function loadDetail(link) {
     var years = Object.keys(byYear).map(Number).sort(function (a, b) { return b - a; });
     var yearItems = years.map(function (y) {
       var list = byYear[y];
-      var lead = list[0];
+      var yCover = getYearCover(y);
       return {
         id: "award:" + aid + ":" + y,
         type: "url",
         link: "award:" + aid + ":" + y,
-        title: y + "年",
-        subtitle: lead.cn + "：" + lead.t + "（共" + list.length + "项）",
-        description: y + "年 " + meta.name + "，共收录 " + list.length + " 项获奖记录，点击查看当年每个奖项。",
-        coverUrl: awardCovers.portrait,
-        posterPath: awardCovers.portrait,
-        backdropPath: awardCovers.landscape,
-        _lead: lead
+        title: String(y),
+        subtitle: meta.short + " · " + list.length + " 项",
+        description: y + "年 " + meta.name + "，共收录 " + list.length + " 项获奖记录，点击查看当年各奖项获奖作品。",
+        coverRatio: 1.77,
+        coverUrl: yCover,
+        posterPath: yCover,
+        detailPoster: yCover,
+        backdropPath: yCover
       };
     });
-
-    // Hydrate top 24 most recent years with their headline winner's real TMDB poster!
-    if (settings.tmdbCover !== "off") {
-      var toHydrate = yearItems.slice(0, MAX_YEARS_COVER_HYDRATE);
-      for (var k = 0; k < toHydrate.length; k += TMDB_BATCH_SIZE) {
-        var batch = toHydrate.slice(k, k + TMDB_BATCH_SIZE);
-        await Promise.all(batch.map(async function (yItem) {
-          var lead = yItem._lead;
-          var info = await getTmdbMeta(lead.m, lead.id);
-          if (info && info.p) {
-            yItem.posterPath = TMDB_IMG_POSTER + info.p;
-            yItem.coverUrl = TMDB_IMG_POSTER + info.p;
-          }
-          if (info && info.b) {
-            yItem.backdropPath = TMDB_IMG_BACKDROP + info.b;
-          }
-        }));
-      }
-    }
-    for (var z = 0; z < yearItems.length; z++) {
-      delete yearItems[z]._lead;
-    }
 
     return {
       id: "award:" + aid,
       type: "url",
       link: "award:" + aid,
       title: meta.name,
-      subtitle: meta.desc,
+      subtitle: years.length + " 个年份（" + years[years.length - 1] + "–" + years[0] + "）",
       description: meta.name + "（" + meta.en + "）历届获奖年份列表，点击任意年份查看当年各个单项奖。",
       genreTitle: meta.short,
-      coverUrl: awardCovers.portrait,
-      posterPath: awardCovers.portrait,
-      detailPoster: awardCovers.portrait,
+      coverRatio: 1.77,
+      coverUrl: awardCovers.landscape,
+      posterPath: awardCovers.landscape,
+      detailPoster: awardCovers.landscape,
       backdropPath: awardCovers.landscape,
       childItems: yearItems
     };
   }
 
-  // Level 3: award:<id>:<year> -> individual prize categories for that year, each linked directly to TMDB!
+  // Level 3: award:<id>:<year> -> TMDB movie/TV posters, title = work name, subtitle = single prize name ONLY
   var targetYear = Number(yearStr);
   var yearRows = rows.filter(function (r) { return r.y === targetYear; });
   if (yearRows.length === 0) {
@@ -667,23 +651,23 @@ async function loadDetail(link) {
       id: row.id,
       type: "tmdb",
       mediaType: row.m,
-      title: row.cn + " · " + row.t,
-      subtitle: targetYear + " · " + meta.short + " · " + row.cn,
+      title: row.t,
+      subtitle: row.cn,
       genreTitle: row.cn,
       releaseDate: targetYear + "-01-01",
-      description: targetYear + "年 " + meta.name + "「" + row.cn + "」获奖作品：" + row.t
+      description: targetYear + "年 " + meta.name + "「" + row.cn + "」获奖作品"
     };
   });
 
   await hydrateTmdbItems(prizeItems, settings.tmdbCover !== "off");
 
-  var firstBackdrop = awardCovers.landscape;
-  var firstPoster = awardCovers.portrait;
+  var firstBackdrop = getYearCover(targetYear);
+  var firstPoster = getYearCover(targetYear);
   for (var p = 0; p < prizeItems.length; p++) {
-    if (prizeItems[p].posterPath && firstPoster === awardCovers.portrait) {
+    if (prizeItems[p].posterPath && firstPoster === getYearCover(targetYear)) {
       firstPoster = TMDB_IMG_POSTER + prizeItems[p].posterPath;
     }
-    if (prizeItems[p].backdropPath && firstBackdrop === awardCovers.landscape) {
+    if (prizeItems[p].backdropPath && firstBackdrop === getYearCover(targetYear)) {
       firstBackdrop = TMDB_IMG_BACKDROP + prizeItems[p].backdropPath;
     }
   }

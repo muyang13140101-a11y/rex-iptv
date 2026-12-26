@@ -12,11 +12,12 @@
 | 模块 | 首选：GitHub Pages 直连 | 备用：jsDelivr CDN 镜像 |
 | --- | --- | --- |
 | **同步卫视 · 央视 IPTV** (`v1.6.0`) | `https://muyang13140101-a11y.github.io/rex-iptv/rex-iptv-weishi.js` | `https://cdn.jsdelivr.net/gh/muyang13140101-a11y/rex-iptv@main/rex-iptv-weishi.js` |
-| **主流影视奖项** (`v1.2.0`) | `https://muyang13140101-a11y.github.io/rex-iptv/rex-awards.js` | `https://cdn.jsdelivr.net/gh/muyang13140101-a11y/rex-iptv@main/rex-awards.js` |
+| **主流影视奖项** (`v1.3.0`) | `https://muyang13140101-a11y.github.io/rex-iptv/rex-awards.js` | `https://cdn.jsdelivr.net/gh/muyang13140101-a11y/rex-iptv@main/rex-awards.js` |
 
 其他可用数据直链：
 - IPTV 精简源（卫视 + 央视）：`https://muyang13140101-a11y.github.io/rex-iptv/dist/weishi-cctv.m3u`
 - IPTV 完整源（含港澳台 / 地方台）：`https://muyang13140101-a11y.github.io/rex-iptv/dist/all.m3u`
+- 奖项模块 SVG 图标：`https://muyang13140101-a11y.github.io/rex-iptv/dist/awards/icon.svg`
 - 奖项数据索引 JSON：`https://muyang13140101-a11y.github.io/rex-iptv/dist/awards/index.json`
 
 ---
@@ -65,9 +66,12 @@
 - **欧洲三大电影节**：戛纳电影节（1946–2027）、威尼斯电影节（1937–2026）、柏林电影节（1951–2026）
 - **华语三大奖**：金马奖（1962–2025）、香港电影金像奖（1981–2023）、中国电影金鸡奖（1980–2023）
 
-### 模块入口与筛选
+### 三级浏览与模块入口
 
-- **按奖项 · 年份筛选**：自由组合 12 大奖项、年份（支持 `2024` 或 `24` 两位输入，留空=全部年份）与奖项名称关键词（如 `限定剧`、`最佳影片`、`摄影`）。
+- **全部奖项（三级浏览）**：
+  1. **一级界面（奖项横卡）**：12 大奖项 16:9 横卡片，展示每个奖项的专属图标与名称。
+  2. **二级界面（年份横卡）**：点击任意奖项进入全部历史年份（1929–2027）的 16:9 年份横卡片。
+  3. **三级界面（获奖海报）**：点击任意年份进入该年份的 TMDB 影视海报列表，作品标题下方仅显示单个奖项名称（如 `最佳摄影`、`最佳限定剧`、`最佳剧情剧集`）。
 - **快捷专场入口**：`奥斯卡金像奖`、`艾美奖`、`英国学院奖 (BAFTA)`、`金球奖`、`欧洲三大电影节`、`华语三大奖`、`评论家选择 · 演员工会` 及全局搜索。
 - **每周自动同步**：GitHub Actions（`.github/workflows/sync-awards.yml`）每周一北京时间 12:00 自动从 Wikidata 同步更新 `dist/awards/`。
 
