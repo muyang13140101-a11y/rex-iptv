@@ -1,35 +1,41 @@
 {
-  "updatedAt": "2026-12-26 14:51:06 +08:00",
-  "probed": false,
-  "weishiCount": 51,
-  "cctvCount": 46,
-  "totalChannels": 1221,
-  "weishiCctvLines": 417,
-  "totalLines": 1711,
+  "updatedAt": "2026-12-26 22:18:13 +08:00",
+  "probed": true,
+  "weishiCount": 39,
+  "cctvCount": 43,
+  "totalChannels": 1433,
+  "weishiCctvLines": 173,
+  "totalLines": 2382,
   "sources": [
+    {
+      "id": "guovin",
+      "ok": true,
+      "url": "https://raw.githubusercontent.com/Guovin/iptv-api/gd/output/result.m3u",
+      "entries": 1615
+    },
     {
       "id": "vbskycn",
       "ok": true,
       "url": "https://live.zbds.top/tv/iptv4.m3u",
-      "entries": 301
+      "entries": 273
+    },
+    {
+      "id": "yang",
+      "ok": true,
+      "url": "https://raw.githubusercontent.com/YanG-1989/m3u/main/Gather.m3u",
+      "entries": 123
     },
     {
       "id": "suxuang",
       "ok": true,
-      "url": "https://raw.githubusercontent.com/suxuang/myIPTV/main/ipv4.m3u",
-      "entries": 1212
+      "url": "https://fastly.jsdelivr.net/gh/suxuang/myIPTV@main/ipv4.m3u",
+      "entries": 1194
     },
     {
       "id": "iptv-org",
       "ok": true,
       "url": "https://iptv-org.github.io/iptv/countries/cn.m3u",
       "entries": 158
-    },
-    {
-      "id": "zhi35",
-      "ok": true,
-      "url": "https://raw.githubusercontent.com/zhi35/iptv/master/iptv.m3u",
-      "entries": 323
     }
   ]
 }

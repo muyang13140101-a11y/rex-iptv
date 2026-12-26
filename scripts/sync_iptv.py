@@ -150,7 +150,7 @@ def is_junk_entry(name: str, url: str) -> bool:
     if any(p.search(name) for p in JUNK_NAME_PATTERNS):
         return True
     # Filter static promo MP4s from obvious non-live hosts
-    if lower_url.endswith(".mp4") and ("bdstatic.com" in lower_url or "支持" in name or "公告" in name):
+    if ".mp4" in lower_url and ("bdstatic.com" in lower_url or "kwimgs.com" in lower_url or "upic/" in lower_url or "支持" in name or "公告" in name):
         return True
     return False
 
@@ -315,8 +315,12 @@ def line_sort_key(item: Dict) -> Tuple:
     is_m3u8 = 0 if ".m3u8" in url_lower else 1
     is_https = 0 if url_lower.startswith("https://") else 1
     is_ipv6 = 1 if item["is_ipv6"] else 0
+    height = int(item.get("probe_height", 0) or 0)
+    bw = int(item.get("probe_bw", 0) or 0)
+    # Prefer verified HD (>=720p) or high bitrate (>=1800kbps), then low latency
+    hd_tier = 0 if (height >= 1080 or bw >= 3000) else (1 if (height >= 720 or bw >= 1800) else (2 if height == 0 else 3))
     probe_ms = item.get("probe_ms", 999999)
-    return (is_ipv6, probe_ms, item["priority"], is_m3u8, is_https)
+    return (is_ipv6, hd_tier, -height, -bw, probe_ms, is_m3u8, item["priority"], is_https)
 
 
 def channel_sort_key(group: str, name: str) -> Tuple:
@@ -338,17 +342,34 @@ def channel_sort_key(group: str, name: str) -> Tuple:
     return (g_rank, 0, name)
 
 
-def probe_url(item: Dict, timeout: float = 4.0) -> Optional[float]:
-    headers = {"User-Agent": item["headers"].get("User-Agent", DEFAULT_UA)}
+def probe_url(item: Dict, timeout: float = 4.0) -> Optional[Dict]:
+    import ssl
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    headers = {"User-Agent": item["headers"].get("User-Agent") or "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15"}
     if item["headers"].get("Referer"):
         headers["Referer"] = item["headers"]["Referer"]
     start = time.monotonic()
     try:
         req = urllib.request.Request(item["url"], headers=headers)
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            if 200 <= resp.status < 400:
-                resp.read(512)
-                return round((time.monotonic() - start) * 1000, 1)
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+            if not (200 <= resp.status < 400):
+                return None
+            raw = resp.read(16384)
+            ms = round((time.monotonic() - start) * 1000, 1)
+            ct = (resp.headers.get("Content-Type") or "").lower()
+            text = raw.decode("utf-8", errors="replace")
+            if "#EXTM3U" in text:
+                height = 0
+                bw = 0
+                for m in re.finditer(r"RESOLUTION=(\d+)x(\d+)", text):
+                    height = max(height, int(m.group(2)))
+                for m in re.finditer(r"BANDWIDTH=(\d+)", text):
+                    bw = max(bw, int(m.group(1)) // 1000)
+                return {"ms": ms, "height": height, "bw": bw}
+            if any(k in ct for k in ("video/mp2t", "video/x-flv", "video/mpeg", "application/vnd.apple.mpegurl", "application/x-mpegurl")):
+                return {"ms": ms, "height": 0, "bw": 0}
     except Exception:
         return None
     return None
@@ -466,17 +487,23 @@ def main() -> int:
                 item["headers"] = prev["headers"]
             grouped[name]["urls"][url] = item
 
-    # Optional real network probing (best run locally on Mac in Mainland China)
+    # Optional real network probing (best run locally in Mainland China)
     if args.probe:
-        probe_targets = [it for ch in grouped.values() for it in ch["urls"].values()]
-        print(f"[INFO] Probing {len(probe_targets)} unique streams (timeout={args.probe_timeout}s)...")
-        with concurrent.futures.ThreadPoolExecutor(max_workers=24) as pool:
+        probe_targets = [
+            it for ch in grouped.values()
+            if ch["group"] in ("卫视频道", "央视频道")
+            for it in ch["urls"].values()
+        ]
+        print(f"[INFO] Probing {len(probe_targets)} unique 卫视+央视 streams (timeout={args.probe_timeout}s)...")
+        with concurrent.futures.ThreadPoolExecutor(max_workers=40) as pool:
             future_map = {pool.submit(probe_url, it, args.probe_timeout): it for it in probe_targets}
             for fut in concurrent.futures.as_completed(future_map):
                 it = future_map[fut]
-                ms = fut.result()
-                if ms is not None:
-                    it["probe_ms"] = ms
+                info = fut.result()
+                if info is not None:
+                    it["probe_ms"] = info["ms"]
+                    it["probe_height"] = info["height"]
+                    it["probe_bw"] = info["bw"]
                 else:
                     it["probe_dead"] = True
 

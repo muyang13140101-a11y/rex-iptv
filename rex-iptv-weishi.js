@@ -1,10 +1,10 @@
 var WidgetMetadata = {
   id: "com.muyang.iptv.weishi",
   title: "同步卫视 · 央视 IPTV",
-  version: "1.5.1",
+  version: "1.6.0",
   requiredVersion: "0.0.9",
   contentType: "video",
-  description: "中国大陆同步卫视与央视 IPTV 直播模块：内置多镜像自动聚合源、极简无框双比例台标封面、同名频道多线路切换与资源加载（loadDetail + loadResource）、自定义 M3U/TXT 订阅与详情页 EPG 实时节目单。",
+  description: "中国大陆同步卫视与央视 IPTV 直播模块：多源巡检去死链、极简无框双比例台标封面、精简直播源命名（直播源1/2/3）、自定义 M3U/TXT 订阅与详情页 EPG 实时节目单。",
   author: "muyang13140101-a11y",
   site: "https://github.com/muyang13140101-a11y/rex-iptv",
   iconurl: "https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/default_cctv_p.jpg?v=20261226v2",
@@ -670,12 +670,24 @@ function channelSortComparator(a, b) {
   return a.n.localeCompare(b.n, "zh-CN");
 }
 
-function sortLines(lines, ipMode) {
+function sortLines(lines, ipMode, preserveOrder) {
   var filtered = ipMode === "ipv4_only"
     ? lines.filter(function (l) { return !l.v6; })
     : lines.slice();
 
   if (ipMode === "all") return filtered;
+
+  // For curated/probed playlists (auto_weishi / auto_all), preserve playlist order
+  // within IPv4 and IPv6 buckets instead of bumping dead HTTPS URLs ahead of live HTTP ones.
+  if (preserveOrder) {
+    var v4 = [];
+    var v6 = [];
+    for (var i = 0; i < filtered.length; i++) {
+      if (filtered[i].v6) v6.push(filtered[i]);
+      else v4.push(filtered[i]);
+    }
+    return v4.concat(v6);
+  }
 
   filtered.sort(function (a, b) {
     var v6a = a.v6 ? 1 : 0;
@@ -898,11 +910,12 @@ async function loadAllChannels(settings, forceRefresh) {
     }
   }
 
+  var useProbedOrder = (customList.length === 0) && (settings.sourcePreset === "auto_weishi" || settings.sourcePreset === "auto_all");
   var channels = [];
   var names = Object.keys(map);
   for (var j = 0; j < names.length; j++) {
     var entry = map[names[j]];
-    var sortedLines = sortLines(entry.lines, settings.ipMode).slice(0, MAX_LINES_PER_CHANNEL);
+    var sortedLines = sortLines(entry.lines, settings.ipMode, useProbedOrder).slice(0, MAX_LINES_PER_CHANNEL);
     if (sortedLines.length === 0) continue;
     var compactLines = sortedLines.map(function (ln) {
       return [ln.url, ln.ua || "", ln.ref || "", ln.v6 ? 1 : 0];
@@ -983,7 +996,7 @@ function toListItem(ch, settings, favMap) {
     else v4Count++;
   }
   var protoHint = v4Count > 0 && v6Count > 0 ? "IPv4/IPv6" : (v6Count > 0 ? "IPv6" : "IPv4");
-  var subtitle = ch.g + " · " + ch.u.length + " 条线路 · " + protoHint;
+  var subtitle = ch.g + " · " + ch.u.length + "个直播源 · " + protoHint;
 
   var item = {
     id: link,
@@ -1133,17 +1146,12 @@ function formatEpgSummary(epg) {
   };
 }
 
+function describeLineName(index) {
+  return "直播源" + (index + 1);
+}
+
 function describeLineTag(lineArr, index) {
-  var url = lineArr[0];
-  var ua = lineArr[1];
-  var v6 = Boolean(lineArr[3]);
-  var parts = [];
-  if (index === 0) parts.push("默认");
-  parts.push(/\.m3u8(\?|$)/i.test(url) ? "HLS" : "HTTP");
-  parts.push(v6 ? "IPv6" : "IPv4");
-  if (url.indexOf("https://") === 0) parts.push("HTTPS");
-  if (ua) parts.push("专用UA");
-  return parts.join(" · ");
+  return "直播源" + (index + 1);
 }
 
 async function loadWeishi(params) {
@@ -1244,9 +1252,8 @@ async function loadDetail(link) {
       id: leafLink,
       type: "url",
       link: leafLink,
-      title: channel.n + " · 线路 " + requestedLine + " (" + describeLineTag(pickedLn, requestedLine - 1) + ")",
-      description: channel.n + " · " + channel.g,
-      episode: requestedLine,
+      title: describeLineName(requestedLine - 1),
+      description: channel.n,
       coverUrl: covers.landscape,
       posterPath: covers.landscape,
       backdropPath: covers.landscape,
@@ -1270,9 +1277,8 @@ async function loadDetail(link) {
       id: lineLink,
       type: "url",
       link: lineLink,
-      title: "线路 " + (idx + 1) + " (" + describeLineTag(ln, idx) + ")",
-      description: channel.n + " · " + channel.g,
-      episode: idx + 1,
+      title: describeLineName(idx),
+      description: channel.n,
       coverUrl: covers.landscape,
       posterPath: covers.landscape,
       backdropPath: covers.landscape,
@@ -1296,7 +1302,7 @@ async function loadDetail(link) {
 
   var primary = channel.u[0];
   var primaryHeaders = buildHeaders(primary[1], primary[2], settings, primary[0]);
-  var baseDesc = "分组：" + channel.g + " | 可用线路：" + channel.u.length + " 条（若当前线路卡顿，请切换其他线路）";
+  var baseDesc = "分组：" + channel.g + " | 可用直播源：" + channel.u.length + " 条（若卡顿或模糊，请切换其他直播源）";
   var fullDesc = epgInfo.descText ? (epgInfo.descText + "\n\n" + baseDesc) : baseDesc;
 
   var detail = {
@@ -1305,7 +1311,7 @@ async function loadDetail(link) {
     mediaType: "tv",
     link: canonicalLink,
     title: channel.n,
-    subtitle: epgInfo.nowText || (channel.g + " · " + channel.u.length + " 条线路"),
+    subtitle: epgInfo.nowText || (channel.g + " · " + channel.u.length + "个直播源"),
     description: fullDesc,
     genreTitle: channel.g,
     coverUrl: covers.portrait,
@@ -1360,7 +1366,7 @@ function parseResourceTarget(params) {
   }
 
   if (!preferredLine && typeof p.episodeName === "string") {
-    var epLineMatch = /线路\s*(\d+)/.exec(p.episodeName);
+    var epLineMatch = /(?:直播源|线路)\s*(\d+)/.exec(p.episodeName);
     if (epLineMatch) preferredLine = Number(epLineMatch[1]) || 0;
   }
 
@@ -1372,7 +1378,7 @@ function parseResourceTarget(params) {
     for (var i = 0; i < nameFields.length; i++) {
       var cand = String(nameFields[i] || "").trim();
       if (!cand || /^\d+$/.test(cand) || /^tt\d+$/i.test(cand)) continue;
-      cand = cand.replace(/\s*[·\-]\s*线路\s*\d+.*$/i, "").replace(/^[「『《【]+|[」』》】]+$/g, "").trim();
+      cand = cand.replace(/\s*[·\-]\s*(?:直播源|线路)\s*\d+.*$/i, "").replace(/^[「『《【]+|[」』》】]+$/g, "").trim();
       var norm = normalizeChannelName(cand);
       if (norm) {
         channelName = norm;
@@ -1420,9 +1426,9 @@ async function loadResource(params) {
     var epUrl = ln[0];
     var epHeaders = buildHeaders(ln[1], ln[2], settings, epUrl);
     var streamItem = {
-      name: "线路 " + (idx + 1) + " (" + describeLineTag(ln, idx) + ")",
+      name: describeLineName(idx),
       url: epUrl,
-      description: channel.n + " · " + channel.g,
+      description: channel.n,
       playerType: resolvePlayerType(epUrl, settings.playerPref)
     };
     if (epHeaders) {
