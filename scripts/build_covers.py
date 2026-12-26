@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """
-Generate self-hosted, Apple-TV-grade JPEG covers in BOTH orientations for every CCTV &
-satellite TV channel in dist/weishi-cctv.m3u:
-  - c_<fnv1a8>.jpg : 640x360 (16:9 landscape) for backdropPath, widescreen cards, episode rows
-  - p_<fnv1a8>.jpg : 400x600 (2:3 portrait with 9:16 center safe-zone) for posterPath / coverUrl
+Generate self-hosted, minimalist Apple-TV-grade JPEG covers in BOTH orientations for
+every CCTV & satellite TV channel in dist/weishi-cctv.m3u:
+  - c_<fnv1a8>.jpg : 640x360 (16:9 landscape) for backdropPath & line switcher cards
+  - p_<fnv1a8>.jpg : 400x600 (2:3 portrait with 9:16 & detail-hero safe-zone) for posterPath / coverUrl
+
+Design rules:
+  - No boxes, borders, frames, LIVE pills, divider bars, or redundant subtitles.
+  - Only clean gradient background + station logo (and station name when logo is icon-only or missing).
+  - Automatic light/dark gradient adaptation so dark-ink logos stay crisp without needing a box.
 """
 
 from __future__ import annotations
@@ -28,20 +33,25 @@ LAND_W, LAND_H = 640, 360
 PORT_W, PORT_H = 400, 600
 
 FONT_BOLD_CANDIDATES = [
+    "C:/Windows/Fonts/msyhbd.ttc",
+    "C:/Windows/Fonts/Dengb.ttf",
+    "C:/Windows/Fonts/simhei.ttf",
+    "C:/Windows/Fonts/msyh.ttc",
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
     "/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc",
     "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
 ]
 
-CCTV_PALETTE = ((42, 16, 28), (16, 19, 34), (229, 62, 62))
+CCTV_PALETTE = ((40, 15, 26), (14, 17, 30), (220, 56, 68))
 WEISHI_PALETTES = [
-    ((18, 28, 56), (12, 16, 30), (59, 130, 246)),   # Sapphire
-    ((22, 24, 58), (14, 15, 32), (129, 140, 248)),  # Indigo
-    ((14, 38, 48), (11, 18, 28), (20, 184, 166)),   # Teal
-    ((34, 20, 52), (16, 15, 30), (168, 85, 247)),   # Violet
-    ((20, 34, 52), (13, 18, 30), (56, 189, 248)),   # Sky
-    ((38, 24, 34), (16, 17, 30), (244, 114, 182)),  # Rose Slate
+    ((18, 28, 56), (11, 15, 28), (59, 130, 246)),   # Sapphire
+    ((23, 24, 58), (13, 14, 30), (129, 140, 248)),  # Indigo
+    ((13, 38, 48), (10, 17, 27), (20, 184, 166)),   # Teal
+    ((34, 20, 52), (15, 14, 29), (168, 85, 247)),   # Violet
+    ((19, 34, 52), (12, 17, 29), (56, 189, 248)),   # Sky
+    ((38, 22, 34), (15, 16, 28), (244, 114, 182)),  # Rose Slate
 ]
+LIGHT_PALETTE = ((246, 248, 252), (226, 232, 242))
 
 
 def channel_hash(name: str) -> str:
@@ -55,7 +65,8 @@ def channel_hash(name: str) -> str:
 def load_font(candidates: List[str], size: int) -> ImageFont.FreeTypeFont:
     for path in candidates:
         if Path(path).exists():
-            for idx in (2, 0):
+            indices = (0, 2) if path.lower().endswith((".ttc", ".otf")) else (0,)
+            for idx in indices:
                 try:
                     return ImageFont.truetype(path, size=size, index=idx)
                 except Exception:
@@ -63,7 +74,14 @@ def load_font(candidates: List[str], size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.load_default()
 
 
-def make_gradient_bg(w: int, h: int, tl: Tuple[int, int, int], br: Tuple[int, int, int], accent: Tuple[int, int, int]) -> Image.Image:
+def make_gradient_bg(
+    w: int,
+    h: int,
+    tl: Tuple[int, int, int],
+    br: Tuple[int, int, int],
+    accent: Tuple[int, int, int],
+    light_mode: bool = False,
+) -> Image.Image:
     base = Image.new("RGB", (w, h))
     px = base.load()
     for y in range(h):
@@ -78,9 +96,11 @@ def make_gradient_bg(w: int, h: int, tl: Tuple[int, int, int], br: Tuple[int, in
 
     glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     gdraw = ImageDraw.Draw(glow)
-    gdraw.ellipse((int(w * 0.52), -int(h * 0.25), int(w * 1.2), int(h * 0.55)), fill=(accent[0], accent[1], accent[2], 64))
-    gdraw.ellipse((-int(w * 0.25), int(h * 0.52), int(w * 0.45), int(h * 1.2)), fill=(accent[0], accent[1], accent[2], 36))
-    glow = glow.filter(ImageFilter.GaussianBlur(radius=60))
+    a1 = 26 if light_mode else 58
+    a2 = 16 if light_mode else 34
+    gdraw.ellipse((int(w * 0.45), -int(h * 0.22), int(w * 1.18), int(h * 0.56)), fill=(accent[0], accent[1], accent[2], a1))
+    gdraw.ellipse((-int(w * 0.24), int(h * 0.48), int(w * 0.46), int(h * 1.18)), fill=(accent[0], accent[1], accent[2], a2))
+    glow = glow.filter(ImageFilter.GaussianBlur(radius=64))
     return Image.alpha_composite(base.convert("RGBA"), glow)
 
 
@@ -121,18 +141,24 @@ def fetch_station_logo(name: str) -> Optional[Image.Image]:
     return None
 
 
-def logo_needs_light_badge(im: Image.Image) -> bool:
-    """Only use a light badge when logo ink is genuinely dark; colorful/white logos shine on dark glass."""
+def logo_needs_light_bg(im: Image.Image) -> bool:
+    """Switch canvas to a clean light gradient when logo ink is genuinely dark (no box needed)."""
     pixels = list(im.get_flattened_data()) if hasattr(im, "get_flattened_data") else list(im.getdata())
     opaque = [p for p in pixels if p[3] > 60]
     if not opaque:
-        return True
-    avg_luma = sum(0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2] for p in opaque) / len(opaque)
-    bright_ratio = sum(1 for p in opaque if (0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]) > 210) / float(len(opaque))
-    # If logo has substantial white lettering/highlights, dark glass looks far better
-    if bright_ratio > 0.22:
         return False
-    return avg_luma < 115
+    lumas = [0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2] for p in opaque]
+    avg_luma = sum(lumas) / float(len(lumas))
+    bright_ratio = sum(1 for v in lumas if v > 205) / float(len(lumas))
+    dark_ratio = sum(1 for v in lumas if v < 75) / float(len(lumas))
+    if bright_ratio > 0.20:
+        return False
+    return avg_luma < 110 and dark_ratio > 0.35
+
+
+def logo_has_wordmark(im: Image.Image) -> bool:
+    """Wide station PNGs (aspect >= 1.55) already bundle icon + channel name."""
+    return (im.width / float(max(1, im.height))) >= 1.55
 
 
 def get_palette(name: str, group: str) -> Tuple[Tuple[int, int, int], Tuple[int, int, int], Tuple[int, int, int]]:
@@ -142,134 +168,123 @@ def get_palette(name: str, group: str) -> Tuple[Tuple[int, int, int], Tuple[int,
     return WEISHI_PALETTES[idx]
 
 
-def draw_live_pill(canvas: Image.Image, text: str, x: int, y: int, font_size: int = 18) -> Image.Image:
-    w, h = canvas.size
-    font_tag = load_font(FONT_BOLD_CANDIDATES, font_size)
-    tmp_draw = ImageDraw.Draw(canvas)
-    tb = tmp_draw.textbbox((0, 0), text, font=font_tag)
-    pill_w = (tb[2] - tb[0]) + 42
-    pill_h = font_size + 16
-    if x < 0:
-        x = (w - pill_w) // 2
-
-    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    pdraw = ImageDraw.Draw(layer)
-    pdraw.rounded_rectangle((x, y, x + pill_w, y + pill_h), radius=pill_h // 2, fill=(15, 23, 42, 155), outline=(255, 255, 255, 62), width=1)
-    dot_r = 5
-    dot_cy = y + pill_h // 2
-    pdraw.ellipse((x + 13, dot_cy - dot_r, x + 13 + dot_r * 2, dot_cy + dot_r), fill=(239, 68, 68, 255))
-    pdraw.text((x + 30, y + 4), text, font=font_tag, fill=(248, 250, 252, 245))
-    return Image.alpha_composite(canvas, layer)
-
-
-def draw_logo_badge(canvas: Image.Image, logo: Image.Image, cx0: int, cy0: int, card_w: int, card_h: int, pad_x: int, pad_y: int) -> Image.Image:
-    w, h = canvas.size
-    if logo_needs_light_badge(logo):
-        badge_fill = (244, 247, 252, 238)
-        badge_outline = (255, 255, 255, 255)
-    else:
-        badge_fill = (255, 255, 255, 28)
-        badge_outline = (255, 255, 255, 68)
-
-    shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    sdraw = ImageDraw.Draw(shadow)
-    sdraw.rounded_rectangle((cx0, cy0 + 8, cx0 + card_w, cy0 + card_h + 8), radius=26, fill=(0, 0, 0, 95))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(radius=14))
-    canvas = Image.alpha_composite(canvas, shadow)
-
-    badge_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    bdraw = ImageDraw.Draw(badge_layer)
-    bdraw.rounded_rectangle((cx0, cy0, cx0 + card_w, cy0 + card_h), radius=26, fill=badge_fill, outline=badge_outline, width=1)
-    canvas = Image.alpha_composite(canvas, badge_layer)
-
-    max_lw, max_lh = card_w - pad_x * 2, card_h - pad_y * 2
-    scale = min(max_lw / float(logo.width), max_lh / float(logo.height))
+def composite_clean_logo(
+    canvas: Image.Image,
+    logo: Image.Image,
+    center_x: int,
+    center_y: int,
+    max_w: int,
+    max_h: int,
+    light_mode: bool = False,
+) -> Tuple[Image.Image, Tuple[int, int, int, int]]:
+    """Composite logo directly onto canvas with subtle soft drop shadow — no box, no frame."""
+    scale = min(max_w / float(logo.width), max_h / float(logo.height))
     new_w = max(1, int(round(logo.width * scale)))
     new_h = max(1, int(round(logo.height * scale)))
     resized = logo.resize((new_w, new_h), Image.Resampling.LANCZOS)
-    lx = cx0 + (card_w - new_w) // 2
-    ly = cy0 + (card_h - new_h) // 2
+    lx = center_x - new_w // 2
+    ly = center_y - new_h // 2
+
+    # Soft natural shadow using logo alpha mask only (zero box/border)
+    alpha = resized.getchannel("A")
+    shadow_alpha = alpha.point(lambda a: int(a * (0.16 if light_mode else 0.42)))
+    shadow_layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    shadow_patch = Image.new("RGBA", (new_w, new_h), (8, 12, 24, 255))
+    shadow_patch.putalpha(shadow_alpha)
+    shadow_layer.paste(shadow_patch, (lx, ly + 6))
+    shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(radius=10))
+    canvas = Image.alpha_composite(canvas, shadow_layer)
+
     canvas.alpha_composite(resized, (lx, ly))
+    return canvas, (lx, ly, lx + new_w, ly + new_h)
+
+
+def draw_clean_title(
+    canvas: Image.Image,
+    text: str,
+    center_x: int,
+    y: int,
+    font_size: int,
+    light_mode: bool = False,
+) -> Image.Image:
+    font = load_font(FONT_BOLD_CANDIDATES, font_size)
+    tmp = ImageDraw.Draw(canvas)
+    tb = tmp.textbbox((0, 0), text, font=font)
+    tw = tb[2] - tb[0]
+    tx = center_x - tw // 2 - tb[0]
+    ty = y - tb[1]
+
+    if not light_mode:
+        sh_layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+        sdraw = ImageDraw.Draw(sh_layer)
+        sdraw.text((tx, ty + 3), text, font=font, fill=(0, 0, 0, 120))
+        sh_layer = sh_layer.filter(ImageFilter.GaussianBlur(radius=4))
+        canvas = Image.alpha_composite(canvas, sh_layer)
+
+    fg = (15, 23, 42, 245) if light_mode else (248, 250, 252, 250)
+    draw = ImageDraw.Draw(canvas)
+    draw.text((tx, ty), text, font=font, fill=fg)
     return canvas
 
 
 def render_landscape(name: str, group: str, logo: Optional[Image.Image], out_path: Path) -> None:
     tl, br, accent = get_palette(name, group)
-    canvas = make_gradient_bg(LAND_W, LAND_H, tl, br, accent)
-    canvas = draw_live_pill(canvas, f"LIVE · {group}", 28, 24, font_size=18)
+    light_mode = logo is not None and logo_needs_light_bg(logo)
+    if light_mode:
+        tl, br = LIGHT_PALETTE
+    canvas = make_gradient_bg(LAND_W, LAND_H, tl, br, accent, light_mode=light_mode)
 
     if logo is not None:
-        card_w, card_h = 410, 178
-        canvas = draw_logo_badge(canvas, logo, (LAND_W - card_w) // 2, 76, card_w, card_h, pad_x=32, pad_y=22)
-        draw = ImageDraw.Draw(canvas)
-        title_size = 34 if len(name) <= 7 else (28 if len(name) <= 11 else 24)
-        font_title = load_font(FONT_BOLD_CANDIDATES, title_size)
-        nb = draw.textbbox((0, 0), name, font=font_title)
-        draw.text(((LAND_W - (nb[2] - nb[0])) // 2, 276), name, font=font_title, fill=(248, 250, 252, 255))
+        if logo_has_wordmark(logo):
+            # Station PNG already carries icon + name: center cleanly with generous breathing room
+            canvas, _ = composite_clean_logo(canvas, logo, LAND_W // 2, LAND_H // 2, max_w=460, max_h=190, light_mode=light_mode)
+        else:
+            # Icon-only PNG: stack icon cleanly above crisp channel name
+            canvas, (_, _, _, y1) = composite_clean_logo(canvas, logo, LAND_W // 2, 134, max_w=160, max_h=136, light_mode=light_mode)
+            title_size = 38 if len(name) <= 6 else (32 if len(name) <= 10 else 26)
+            canvas = draw_clean_title(canvas, name, LAND_W // 2, y1 + 26, title_size, light_mode=light_mode)
     else:
-        draw = ImageDraw.Draw(canvas)
         title_size = 64 if len(name) <= 4 else (52 if len(name) <= 6 else (42 if len(name) <= 9 else 34))
-        font_title = load_font(FONT_BOLD_CANDIDATES, title_size)
-        nb = draw.textbbox((0, 0), name, font=font_title)
-        nw, nh = nb[2] - nb[0], nb[3] - nb[1]
-        draw.text(((LAND_W - nw) // 2, (LAND_H - nh) // 2 - 14), name, font=font_title, fill=(248, 250, 252, 255))
-        bar_w = min(140, max(64, nw // 2))
-        draw.rounded_rectangle(((LAND_W - bar_w) // 2, (LAND_H + nh) // 2 + 12, (LAND_W + bar_w) // 2, (LAND_H + nh) // 2 + 18), radius=3, fill=(accent[0], accent[1], accent[2], 235))
+        font = load_font(FONT_BOLD_CANDIDATES, title_size)
+        nb = ImageDraw.Draw(canvas).textbbox((0, 0), name, font=font)
+        nh = nb[3] - nb[1]
+        canvas = draw_clean_title(canvas, name, LAND_W // 2, (LAND_H - nh) // 2, title_size, light_mode=False)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    canvas.convert("RGB").save(out_path, format="JPEG", quality=86, optimize=True)
+    canvas.convert("RGB").save(out_path, format="JPEG", quality=88, optimize=True)
 
 
 def render_portrait(name: str, group: str, logo: Optional[Image.Image], out_path: Path) -> None:
     """
-    Render 400x600 (2:3) vertical poster with all critical content inside the center 288px
-    safe zone so both 2:3 and 9:16 portrait cards in Rex never clip any text or logo.
+    Render 400x600 (2:3) minimalist vertical poster:
+      - All artwork sits inside x=[56..344] (9:16 safe) and y=[130..355] (clear of iOS
+        status bar at top AND Rex detail-page title/button overlay at bottom).
+      - Zero boxes, frames, LIVE pills, divider bars, or duplicate bottom titles.
     """
     tl, br, accent = get_palette(name, group)
-    canvas = make_gradient_bg(PORT_W, PORT_H, tl, br, accent)
-
-    # Centered top LIVE pill (stays cleanly inside 9:16 safe area)
-    canvas = draw_live_pill(canvas, f"LIVE · {group}", -1, 46, font_size=17)
+    light_mode = logo is not None and logo_needs_light_bg(logo)
+    if light_mode:
+        tl, br = LIGHT_PALETTE
+    canvas = make_gradient_bg(PORT_W, PORT_H, tl, br, accent, light_mode=light_mode)
 
     if logo is not None:
-        # Centered square-ish frosted logo badge (284x214 inside 400x600 -> 58px side margins > 31px 9:16 crop)
-        card_w, card_h = 284, 214
-        cx0 = (PORT_W - card_w) // 2
-        cy0 = 136
-        canvas = draw_logo_badge(canvas, logo, cx0, cy0, card_w, card_h, pad_x=24, pad_y=26)
-        draw = ImageDraw.Draw(canvas)
-
-        # Channel name cleanly centered below badge
-        title_size = 38 if len(name) <= 5 else (32 if len(name) <= 7 else (26 if len(name) <= 10 else 22))
-        font_title = load_font(FONT_BOLD_CANDIDATES, title_size)
-        nb = draw.textbbox((0, 0), name, font=font_title)
-        nw = nb[2] - nb[0]
-        draw.text(((PORT_W - nw) // 2, 392), name, font=font_title, fill=(248, 250, 252, 255))
-
-        # Subtle accent divider + "同步高清直播" subtitle
-        bar_w = 56
-        draw.rounded_rectangle(((PORT_W - bar_w) // 2, 456, (PORT_W + bar_w) // 2, 461), radius=3, fill=(accent[0], accent[1], accent[2], 230))
-        font_sub = load_font(FONT_BOLD_CANDIDATES, 18)
-        sub_text = "同步直播 · 多线路"
-        sb = draw.textbbox((0, 0), sub_text, font=font_sub)
-        draw.text(((PORT_W - (sb[2] - sb[0])) // 2, 480), sub_text, font=font_sub, fill=(203, 213, 225, 225))
+        if logo_has_wordmark(logo):
+            # Wide station logo (icon + name) floating cleanly in the upper-middle safe zone
+            canvas, _ = composite_clean_logo(canvas, logo, PORT_W // 2, 244, max_w=284, max_h=168, light_mode=light_mode)
+        else:
+            # Icon-only logo + crisp channel name, both strictly above y=355
+            canvas, (_, _, _, y1) = composite_clean_logo(canvas, logo, PORT_W // 2, 202, max_w=148, max_h=136, light_mode=light_mode)
+            title_size = 34 if len(name) <= 5 else (28 if len(name) <= 8 else 22)
+            canvas = draw_clean_title(canvas, name, PORT_W // 2, y1 + 24, title_size, light_mode=light_mode)
     else:
-        draw = ImageDraw.Draw(canvas)
-        # Centered typographic vertical badge (safe within 288px width)
-        title_size = 46 if len(name) <= 4 else (38 if len(name) <= 6 else (30 if len(name) <= 9 else 24))
-        font_title = load_font(FONT_BOLD_CANDIDATES, title_size)
-        nb = draw.textbbox((0, 0), name, font=font_title)
-        nw, nh = nb[2] - nb[0], nb[3] - nb[1]
-        draw.text(((PORT_W - nw) // 2, 252 - nh // 2), name, font=font_title, fill=(248, 250, 252, 255))
-        bar_w = 72
-        draw.rounded_rectangle(((PORT_W - bar_w) // 2, 316, (PORT_W + bar_w) // 2, 322), radius=3, fill=(accent[0], accent[1], accent[2], 235))
-        font_sub = load_font(FONT_BOLD_CANDIDATES, 19)
-        sub_text = "同步直播 · 多线路"
-        sb = draw.textbbox((0, 0), sub_text, font=font_sub)
-        draw.text(((PORT_W - (sb[2] - sb[0])) // 2, 344), sub_text, font=font_sub, fill=(203, 213, 225, 225))
+        title_size = 44 if len(name) <= 4 else (36 if len(name) <= 6 else (28 if len(name) <= 9 else 22))
+        font = load_font(FONT_BOLD_CANDIDATES, title_size)
+        nb = ImageDraw.Draw(canvas).textbbox((0, 0), name, font=font)
+        nh = nb[3] - nb[1]
+        canvas = draw_clean_title(canvas, name, PORT_W // 2, 244 - nh // 2, title_size, light_mode=False)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    canvas.convert("RGB").save(out_path, format="JPEG", quality=86, optimize=True)
+    canvas.convert("RGB").save(out_path, format="JPEG", quality=88, optimize=True)
 
 
 def parse_channels_from_m3u(path: Path) -> List[Tuple[str, str]]:

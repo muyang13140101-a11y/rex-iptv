@@ -1,12 +1,13 @@
 var WidgetMetadata = {
   id: "com.muyang.iptv.weishi",
   title: "同步卫视 · 央视 IPTV",
-  version: "1.3.0",
+  version: "1.4.0",
   requiredVersion: "0.0.9",
   contentType: "video",
-  description: "中国大陆同步卫视与央视 IPTV 直播模块：内置多镜像自动聚合源、自托管竖版(9:16/2:3)与横版(16:9)双套高清台标封面、自定义 M3U/TXT 订阅、同名频道多线路切换、iOS/iPadOS/macOS/tvOS 四端适配与详情页 EPG 实时节目单。",
+  description: "中国大陆同步卫视与央视 IPTV 直播模块：内置多镜像自动聚合源、极简无框双比例台标封面、type=detail 直连播放、childItems 多线路切换、自定义 M3U/TXT 订阅与详情页 EPG 实时节目单。",
   author: "muyang13140101-a11y",
   site: "https://github.com/muyang13140101-a11y/rex-iptv",
+  icon: "https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/default_cctv_p.jpg",
   iconurl: "https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/default_cctv_p.jpg",
   detailCacheDuration: 120,
   continuousPlay: false,
@@ -115,15 +116,6 @@ var WidgetMetadata = {
     }
   ],
   modules: [
-    {
-      id: "loadResource",
-      title: "直播线路资源",
-      subtitle: "为本模块电视频道提供多线路播放地址",
-      functionName: "loadResource",
-      type: "stream",
-      cacheDuration: 0,
-      params: []
-    },
     {
       id: "weishi",
       title: "卫视直播",
@@ -932,12 +924,15 @@ function resolvePlayerType(url, playerPref) {
   return /\.m3u8(\?|$)/i.test(String(url || "")) ? "system" : "app";
 }
 
-function buildHeaders(lineUa, lineRef, settings) {
+function buildHeaders(lineUa, lineRef, settings, streamUrl) {
   var headers = {};
   var ua = settings.customUserAgent || lineUa || "";
   var ref = settings.customReferer || lineRef || "";
   if (ua) headers["User-Agent"] = ua;
   if (ref) headers["Referer"] = ref;
+  if (streamUrl && /\.flv(\?|$)/i.test(String(streamUrl))) {
+    headers["X-Forward-Skip-Redirect-Probe"] = "1";
+  }
   return Object.keys(headers).length > 0 ? headers : null;
 }
 
@@ -958,16 +953,15 @@ function parseChannelLink(link) {
   }
 }
 
-function parseEpisodeQuery(str) {
+function parseLineQuery(str) {
   if (typeof str !== "string") return 0;
-  var m = /[?&]episode=(\d+)/i.exec(str);
+  var m = /[?&](?:line|episode)=(\d+)/i.exec(str);
   return m ? (Number(m[1]) || 0) : 0;
 }
 
 function toListItem(ch, settings, favMap) {
   var primary = ch.u[0];
   var primaryUrl = primary[0];
-  var primaryHeaders = buildHeaders(primary[1], primary[2], settings);
   var covers = resolveChannelCovers(ch, settings);
   var link = makeChannelLink(ch.n);
   var isFav = Boolean(favMap[ch.n]);
@@ -980,19 +974,17 @@ function toListItem(ch, settings, favMap) {
   var protoHint = v4Count > 0 && v6Count > 0 ? "IPv4/IPv6" : (v6Count > 0 ? "IPv6" : "IPv4");
   var subtitle = ch.g + " · " + ch.u.length + " 条线路 · " + protoHint;
 
-  var item = {
+  return {
     id: link,
     type: "url",
-    mediaType: "movie",
     title: ch.n,
     subtitle: subtitle,
+    description: subtitle,
     genreTitle: ch.g,
     coverUrl: covers.portrait,
     posterPath: covers.portrait,
     detailPoster: covers.portrait,
     backdropPath: covers.landscape,
-    backdropPaths: [covers.landscape],
-    videoUrl: primaryUrl,
     playerType: resolvePlayerType(primaryUrl, settings.playerPref),
     link: link,
     actions: [
@@ -1003,10 +995,6 @@ function toListItem(ch, settings, favMap) {
       }
     ]
   };
-  if (primaryHeaders) {
-    item.customHeaders = primaryHeaders;
-  }
-  return item;
 }
 
 function paginate(list, pageParam) {
@@ -1230,28 +1218,33 @@ async function loadDetail(link) {
   var epgInfo = formatEpgSummary(epg);
   var covers = resolveChannelCovers(channel, settings);
   var canonicalLink = makeChannelLink(channel.n);
+  var requestedLine = parseLineQuery(link);
+  var selectedIdx = requestedLine >= 1 && requestedLine <= channel.u.length ? (requestedLine - 1) : 0;
 
-  var episodeItems = channel.u.map(function (ln, idx) {
-    var epUrl = ln[0];
-    var epHeaders = buildHeaders(ln[1], ln[2], settings);
-    var ep = {
-      id: canonicalLink + "?episode=" + (idx + 1),
-      type: "url",
-      mediaType: "movie",
-      link: canonicalLink,
-      title: "线路 " + (idx + 1) + " (" + describeLineTag(ln, idx) + ")",
-      episode: idx + 1,
-      coverUrl: covers.landscape,
-      posterPath: covers.landscape,
-      coverRatio: 1.77,
-      videoUrl: epUrl,
-      playerType: resolvePlayerType(epUrl, settings.playerPref)
-    };
-    if (epHeaders) {
-      ep.customHeaders = epHeaders;
-    }
-    return ep;
-  });
+  var childItems = channel.u.length > 1
+    ? channel.u.map(function (ln, idx) {
+      var lineLink = canonicalLink + "?line=" + (idx + 1);
+      var epUrl = ln[0];
+      var epHeaders = buildHeaders(ln[1], ln[2], settings, epUrl);
+      var isCurrent = idx === selectedIdx;
+      var child = {
+        id: lineLink,
+        type: "url",
+        link: lineLink,
+        title: (isCurrent ? "▶ 当前 · " : "") + "线路 " + (idx + 1) + " (" + describeLineTag(ln, idx) + ")",
+        description: channel.n + " · " + channel.g,
+        coverUrl: covers.landscape,
+        posterPath: covers.landscape,
+        backdropPath: covers.landscape,
+        videoUrl: epUrl,
+        playerType: resolvePlayerType(epUrl, settings.playerPref)
+      };
+      if (epHeaders) {
+        child.customHeaders = epHeaders;
+      }
+      return child;
+    })
+    : [];
 
   var favMap = getFavoritesMap();
   var relatedItems = [];
@@ -1261,17 +1254,17 @@ async function loadDetail(link) {
     }
   }
 
-  var primary = channel.u[0];
-  var primaryHeaders = buildHeaders(primary[1], primary[2], settings);
-  var baseDesc = "分组：" + channel.g + " | 可用线路：" + channel.u.length + " 条（若当前线路卡顿，请切换下方其他线路）";
+  var activeLine = channel.u[selectedIdx];
+  var activeHeaders = buildHeaders(activeLine[1], activeLine[2], settings, activeLine[0]);
+  var baseDesc = "分组：" + channel.g + " | 当前线路：" + (selectedIdx + 1) + "/" + channel.u.length + "（卡顿可在下方切换其他线路）";
   var fullDesc = epgInfo.descText ? (epgInfo.descText + "\n\n" + baseDesc) : baseDesc;
+  var activeLink = selectedIdx === 0 ? canonicalLink : (canonicalLink + "?line=" + (selectedIdx + 1));
 
   var detail = {
-    id: canonicalLink,
-    type: "url",
-    mediaType: "movie",
-    link: canonicalLink,
-    title: channel.n,
+    id: activeLink,
+    type: "detail",
+    link: activeLink,
+    title: selectedIdx === 0 ? channel.n : (channel.n + " · 线路 " + (selectedIdx + 1)),
     subtitle: epgInfo.nowText || (channel.g + " · " + channel.u.length + " 条线路"),
     description: fullDesc,
     genreTitle: channel.g,
@@ -1279,10 +1272,9 @@ async function loadDetail(link) {
     posterPath: covers.portrait,
     detailPoster: covers.portrait,
     backdropPath: covers.landscape,
-    backdropPaths: [covers.landscape],
-    videoUrl: primary[0],
-    playerType: resolvePlayerType(primary[0], settings.playerPref),
-    episodeItems: episodeItems,
+    videoUrl: activeLine[0],
+    playerType: resolvePlayerType(activeLine[0], settings.playerPref),
+    childItems: childItems,
     relatedItems: relatedItems,
     actions: [
       {
@@ -1292,102 +1284,10 @@ async function loadDetail(link) {
       }
     ]
   };
-  if (primaryHeaders) {
-    detail.customHeaders = primaryHeaders;
+  if (activeHeaders) {
+    detail.customHeaders = activeHeaders;
   }
   return detail;
-}
-
-function parseResourceTarget(params) {
-  var p = (params && typeof params === "object") ? params : {};
-  var preferredLine = Number(p.episode) || 0;
-  var channelName = "";
-
-  var rawLink = String(p.link || "").trim();
-  if (rawLink.indexOf("rex-iptv://channel/") === 0) {
-    channelName = parseChannelLink(rawLink);
-    var linkEp = parseEpisodeQuery(rawLink);
-    if (linkEp > 0) preferredLine = linkEp;
-  }
-
-  var rawId = String(p.id || "").trim();
-  if (rawId.indexOf("rex-iptv://channel/") === 0) {
-    if (!channelName) channelName = parseChannelLink(rawId);
-    var idEp = parseEpisodeQuery(rawId);
-    if (idEp > 0) preferredLine = idEp;
-  } else if (!channelName && rawId.indexOf("ch:") === 0) {
-    channelName = rawId.slice(3);
-  } else if (rawId.indexOf("line:") === 0) {
-    var rest = rawId.slice(5);
-    var lastColon = rest.lastIndexOf(":");
-    if (lastColon !== -1) {
-      if (!channelName) channelName = rest.slice(0, lastColon);
-      var parsedNo = Number(rest.slice(lastColon + 1));
-      if (parsedNo > 0) preferredLine = parsedNo;
-    }
-  }
-
-  // Fallback to title / seriesName / name when this is NOT an external TMDB/IMDb movie or show
-  var isExternalCatalog = Boolean(p.tmdbId || p.imdbId);
-  if (!channelName && !isExternalCatalog) {
-    var nameFields = [p.seriesName, p.title, p.name];
-    for (var i = 0; i < nameFields.length; i++) {
-      var cand = String(nameFields[i] || "").trim();
-      if (cand) {
-        channelName = normalizeChannelName(cand);
-        if (channelName) break;
-      }
-    }
-  }
-
-  return {
-    channelName: channelName,
-    preferredLine: preferredLine
-  };
-}
-
-async function loadResource(params) {
-  var target = parseResourceTarget(params);
-  if (!target.channelName) return [];
-
-  var settings = readSettings(params);
-  var channels = await loadAllChannels(settings, false);
-  var channel = null;
-  for (var i = 0; i < channels.length; i++) {
-    if (channels[i].n === target.channelName) {
-      channel = channels[i];
-      break;
-    }
-  }
-  if (!channel || !Array.isArray(channel.u) || channel.u.length === 0) {
-    return [];
-  }
-
-  var indexed = channel.u.map(function (ln, idx) {
-    return { ln: ln, idx: idx };
-  });
-
-  if (target.preferredLine >= 1 && target.preferredLine <= indexed.length) {
-    var picked = indexed.splice(target.preferredLine - 1, 1)[0];
-    indexed.unshift(picked);
-  }
-
-  return indexed.map(function (entry) {
-    var ln = entry.ln;
-    var idx = entry.idx;
-    var epUrl = ln[0];
-    var epHeaders = buildHeaders(ln[1], ln[2], settings);
-    var streamItem = {
-      name: "线路 " + (idx + 1) + " (" + describeLineTag(ln, idx) + ")",
-      url: epUrl,
-      description: channel.n + " · " + channel.g,
-      playerType: resolvePlayerType(epUrl, settings.playerPref)
-    };
-    if (epHeaders) {
-      streamItem.customHeaders = epHeaders;
-    }
-    return streamItem;
-  });
 }
 
 function toggleFavorite(params) {
