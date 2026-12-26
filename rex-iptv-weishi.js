@@ -1,7 +1,7 @@
 var WidgetMetadata = {
   id: "com.muyang.iptv.weishi",
   title: "同步卫视 · 央视 IPTV",
-  version: "1.5.0",
+  version: "1.5.1",
   requiredVersion: "0.0.9",
   contentType: "video",
   description: "中国大陆同步卫视与央视 IPTV 直播模块：内置多镜像自动聚合源、极简无框双比例台标封面、同名频道多线路切换与资源加载（loadDetail + loadResource）、自定义 M3U/TXT 订阅与详情页 EPG 实时节目单。",
@@ -1330,12 +1330,6 @@ async function loadDetail(link) {
   return detail;
 }
 
-function isRealExternalId(val) {
-  var s = String(val == null ? "" : val).trim();
-  if (!s || s === "0" || s === "null" || s === "undefined" || s === "false") return false;
-  return true;
-}
-
 function parseResourceTarget(params) {
   var p = (params && typeof params === "object") ? params : {};
   var preferredLine = Number(p.episode) || 0;
@@ -1365,14 +1359,24 @@ function parseResourceTarget(params) {
     }
   }
 
-  var hasExternalCatalogId = isRealExternalId(p.tmdbId) || isRealExternalId(p.imdbId);
-  if (!channelName && !hasExternalCatalogId) {
-    var nameFields = [p.seriesName, p.title, p.name];
+  if (!preferredLine && typeof p.episodeName === "string") {
+    var epLineMatch = /线路\s*(\d+)/.exec(p.episodeName);
+    if (epLineMatch) preferredLine = Number(epLineMatch[1]) || 0;
+  }
+
+  // Always allow exact match against our TV channel catalog via seriesName / title / name / id,
+  // even if Rex's debugger or detail context pre-populated tmdbId / imdbId.
+  // Non-TV movies/shows (e.g. "Fight Club") will not match any TV channel name and safely return [].
+  if (!channelName) {
+    var nameFields = [p.seriesName, p.title, p.name, p.keyword, rawId];
     for (var i = 0; i < nameFields.length; i++) {
       var cand = String(nameFields[i] || "").trim();
-      if (cand) {
-        channelName = normalizeChannelName(cand);
-        if (channelName) break;
+      if (!cand || /^\d+$/.test(cand) || /^tt\d+$/i.test(cand)) continue;
+      cand = cand.replace(/\s*[·\-]\s*线路\s*\d+.*$/i, "").replace(/^[「『《【]+|[」』》】]+$/g, "").trim();
+      var norm = normalizeChannelName(cand);
+      if (norm) {
+        channelName = norm;
+        break;
       }
     }
   }
