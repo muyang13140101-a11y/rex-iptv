@@ -1,10 +1,10 @@
 var WidgetMetadata = {
   id: "com.muyang.rex.awards",
   title: "主流影视奖项",
-  version: "1.0.0",
+  version: "1.1.0",
   requiredVersion: "0.0.7",
   contentType: "video",
-  description: "收录奥斯卡金像奖、艾美奖、英国学院奖（BAFTA）、金球奖、戛纳、威尼斯、柏林七大主流奖项全部历史年份的获奖作品（仅含作品/导演/编剧/摄影/剪辑/配乐/视效等非演员奖项），支持按奖项、年份、奖项名称筛选，直连 TMDB 原生详情页。",
+  description: "收录奥斯卡、艾美奖、英国学院奖（BAFTA）、金球奖、戛纳、威尼斯、柏林、金马奖、香港金像奖、金鸡奖、评论家选择奖、演员工会奖（仅群像奖）共 12 大主流奖项全部历史年份的获奖作品（仅含作品/导演/编剧/摄影/剪辑/配乐/视效等非个人表演奖项），支持按奖项、年份、奖项名称筛选，直连 TMDB 原生详情页。",
   author: "muyang13140101-a11y",
   site: "https://github.com/muyang13140101-a11y/rex-iptv",
   detailCacheDuration: 3600,
@@ -48,14 +48,19 @@ var WidgetMetadata = {
           title: "奖项",
           type: "enumeration",
           enumOptions: [
-            { title: "全部七大奖项", value: "ALL" },
+            { title: "全部十二大奖项", value: "ALL" },
             { title: "奥斯卡金像奖", value: "oscars" },
             { title: "艾美奖", value: "emmy" },
             { title: "英国学院奖 (BAFTA)", value: "bafta" },
             { title: "金球奖", value: "golden_globe" },
             { title: "戛纳电影节", value: "cannes" },
             { title: "威尼斯电影节", value: "venice" },
-            { title: "柏林电影节", value: "berlin" }
+            { title: "柏林电影节", value: "berlin" },
+            { title: "金马奖", value: "golden_horse" },
+            { title: "香港电影金像奖", value: "hkfa" },
+            { title: "中国电影金鸡奖", value: "golden_rooster" },
+            { title: "评论家选择奖", value: "critics_choice" },
+            { title: "演员工会奖（群像）", value: "sag" }
           ]
         },
         {
@@ -283,6 +288,87 @@ var WidgetMetadata = {
         },
         { name: "page", title: "页码", type: "page" }
       ]
+    },
+    {
+      id: "chinese_awards",
+      title: "华语三大奖",
+      subtitle: "金马奖 · 香港金像奖 · 中国金鸡奖",
+      functionName: "loadChineseAwards",
+      type: "video",
+      cacheDuration: 3600,
+      params: [
+        {
+          name: "award",
+          title: "奖项",
+          type: "enumeration",
+          enumOptions: [
+            { title: "华语三大合并", value: "ALL" },
+            { title: "金马奖", value: "golden_horse" },
+            { title: "香港电影金像奖", value: "hkfa" },
+            { title: "中国电影金鸡奖", value: "golden_rooster" }
+          ]
+        },
+        {
+          name: "category",
+          title: "奖项名称关键词（可选）",
+          type: "input",
+          value: "",
+          placeholders: [
+            { title: "全部奖项", value: "" },
+            { title: "最佳导演", value: "导演" },
+            { title: "最佳摄影", value: "摄影" },
+            { title: "最佳动作", value: "动作" }
+          ]
+        },
+        {
+          name: "year",
+          title: "年份（留空=全部年份）",
+          type: "input",
+          value: "",
+          placeholders: [{ title: "全部年份", value: "" }, { title: "2024", value: "2024" }]
+        },
+        { name: "page", title: "页码", type: "page" }
+      ]
+    },
+    {
+      id: "guild_critics",
+      title: "评论家选择 · 演员工会",
+      subtitle: "Critics' Choice + SAG 群像获奖作品",
+      functionName: "loadGuildCritics",
+      type: "video",
+      cacheDuration: 3600,
+      params: [
+        {
+          name: "award",
+          title: "奖项",
+          type: "enumeration",
+          enumOptions: [
+            { title: "合并显示", value: "ALL" },
+            { title: "评论家选择奖", value: "critics_choice" },
+            { title: "演员工会奖（群像）", value: "sag" }
+          ]
+        },
+        {
+          name: "category",
+          title: "奖项名称关键词（可选）",
+          type: "input",
+          value: "",
+          placeholders: [
+            { title: "全部奖项", value: "" },
+            { title: "最佳影片", value: "最佳影片" },
+            { title: "限定剧", value: "限定剧" },
+            { title: "群像", value: "群像" }
+          ]
+        },
+        {
+          name: "year",
+          title: "年份（留空=全部年份）",
+          type: "input",
+          value: "",
+          placeholders: [{ title: "全部年份", value: "" }, { title: "2024", value: "2024" }]
+        },
+        { name: "page", title: "页码", type: "page" }
+      ]
     }
   ],
   search: {
@@ -295,7 +381,12 @@ var WidgetMetadata = {
 
 var REPO_OWNER = "muyang13140101-a11y";
 var REPO_NAME = "rex-iptv";
-var ALL_AWARD_IDS = ["oscars", "emmy", "bafta", "golden_globe", "cannes", "venice", "berlin"];
+var ALL_AWARD_IDS = [
+  "oscars", "emmy", "bafta", "golden_globe",
+  "cannes", "venice", "berlin",
+  "golden_horse", "hkfa", "golden_rooster",
+  "critics_choice", "sag"
+];
 var AWARD_NAMES = {
   oscars: "奥斯卡金像奖",
   emmy: "艾美奖",
@@ -303,7 +394,12 @@ var AWARD_NAMES = {
   golden_globe: "金球奖",
   cannes: "戛纳电影节",
   venice: "威尼斯电影节",
-  berlin: "柏林电影节"
+  berlin: "柏林电影节",
+  golden_horse: "金马奖",
+  hkfa: "香港电影金像奖",
+  golden_rooster: "中国电影金鸡奖",
+  critics_choice: "评论家选择奖",
+  sag: "演员工会奖"
 };
 var AWARD_SHORT = {
   oscars: "奥斯卡",
@@ -312,7 +408,12 @@ var AWARD_SHORT = {
   golden_globe: "金球奖",
   cannes: "戛纳",
   venice: "威尼斯",
-  berlin: "柏林"
+  berlin: "柏林",
+  golden_horse: "金马奖",
+  hkfa: "金像奖",
+  golden_rooster: "金鸡奖",
+  critics_choice: "评论家选择",
+  sag: "演员工会奖"
 };
 var PAGE_SIZE = 30;
 var CACHE_TTL_MS = 6 * 3600 * 1000;
@@ -578,6 +679,32 @@ async function loadFestivals(params) {
   var p = params || {};
   var award = String(p.award || "ALL");
   var ids = award === "ALL" ? ["cannes", "venice", "berlin"] : [award];
+  var rows = await fetchAwardsList(ids, p.dataMirror);
+  return queryAndFormat(rows, {
+    year: p.year,
+    categoryKeyword: p.category,
+    mergeSame: p.mergeSame,
+    page: p.page
+  });
+}
+
+async function loadChineseAwards(params) {
+  var p = params || {};
+  var award = String(p.award || "ALL");
+  var ids = award === "ALL" ? ["golden_horse", "hkfa", "golden_rooster"] : [award];
+  var rows = await fetchAwardsList(ids, p.dataMirror);
+  return queryAndFormat(rows, {
+    year: p.year,
+    categoryKeyword: p.category,
+    mergeSame: p.mergeSame,
+    page: p.page
+  });
+}
+
+async function loadGuildCritics(params) {
+  var p = params || {};
+  var award = String(p.award || "ALL");
+  var ids = award === "ALL" ? ["critics_choice", "sag"] : [award];
   var rows = await fetchAwardsList(ids, p.dataMirror);
   return queryAndFormat(rows, {
     year: p.year,
