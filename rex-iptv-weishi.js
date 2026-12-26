@@ -1,7 +1,7 @@
 var WidgetMetadata = {
   id: "com.muyang.iptv.weishi",
   title: "同步卫视 · 央视 IPTV",
-  version: "1.0.0",
+  version: "1.1.0",
   requiredVersion: "0.0.9",
   contentType: "video",
   description: "中国大陆同步卫视与央视 IPTV 直播模块：内置多镜像自动聚合源，支持自定义 M3U/TXT 订阅、同名频道多线路切换、四端智能播放器调度、长按收藏与详情页 EPG 实时节目单。",
@@ -163,6 +163,14 @@ var WidgetMetadata = {
       editActions: [
         { id: "refresh_sources", title: "刷新直播源缓存", functionName: "refreshSources" }
       ]
+    },
+    {
+      id: "loadResource",
+      title: "直播线路资源",
+      subtitle: "为本模块电视频道提供多线路播放地址",
+      functionName: "loadResource",
+      type: "stream",
+      params: []
     }
   ],
   search: {
@@ -185,15 +193,17 @@ var MAX_LINES_PER_CHANNEL = 10;
 var STORAGE_KEYS = {
   cache: "iptv_channel_cache_v1",
   settings: "iptv_active_settings_v1",
-  favorites: "iptv_favorites_v1"
+  favorites: "iptv_favorites_v1",
+  workingMirror: "iptv_working_mirror_v1"
 };
 
 var PRESET_MIRRORS = {
   auto_weishi: [
     [
       "https://" + REPO_OWNER + ".github.io/" + REPO_NAME + "/dist/weishi-cctv.m3u",
-      "https://cdn.jsdelivr.net/gh/" + REPO_OWNER + "/" + REPO_NAME + "@main/dist/weishi-cctv.m3u",
       "https://fastly.jsdelivr.net/gh/" + REPO_OWNER + "/" + REPO_NAME + "@main/dist/weishi-cctv.m3u",
+      "https://gcore.jsdelivr.net/gh/" + REPO_OWNER + "/" + REPO_NAME + "@main/dist/weishi-cctv.m3u",
+      "https://cdn.jsdelivr.net/gh/" + REPO_OWNER + "/" + REPO_NAME + "@main/dist/weishi-cctv.m3u",
       "https://raw.githubusercontent.com/" + REPO_OWNER + "/" + REPO_NAME + "/main/dist/weishi-cctv.m3u",
       "https://live.zbds.top/tv/iptv4.m3u"
     ]
@@ -201,8 +211,9 @@ var PRESET_MIRRORS = {
   auto_all: [
     [
       "https://" + REPO_OWNER + ".github.io/" + REPO_NAME + "/dist/all.m3u",
-      "https://cdn.jsdelivr.net/gh/" + REPO_OWNER + "/" + REPO_NAME + "@main/dist/all.m3u",
       "https://fastly.jsdelivr.net/gh/" + REPO_OWNER + "/" + REPO_NAME + "@main/dist/all.m3u",
+      "https://gcore.jsdelivr.net/gh/" + REPO_OWNER + "/" + REPO_NAME + "@main/dist/all.m3u",
+      "https://cdn.jsdelivr.net/gh/" + REPO_OWNER + "/" + REPO_NAME + "@main/dist/all.m3u",
       "https://raw.githubusercontent.com/" + REPO_OWNER + "/" + REPO_NAME + "/main/dist/all.m3u",
       "https://live.zbds.top/tv/iptv4.m3u"
     ]
@@ -210,14 +221,16 @@ var PRESET_MIRRORS = {
   vbskycn: [
     [
       "https://live.zbds.top/tv/iptv4.m3u",
+      "https://fastly.jsdelivr.net/gh/vbskycn/iptv@master/tv/iptv4.m3u",
       "https://cdn.jsdelivr.net/gh/vbskycn/iptv@master/tv/iptv4.m3u",
       "https://raw.githubusercontent.com/vbskycn/iptv/master/tv/iptv4.m3u"
     ]
   ],
   suxuang: [
     [
-      "https://cdn.jsdelivr.net/gh/suxuang/myIPTV@main/ipv4.m3u",
       "https://fastly.jsdelivr.net/gh/suxuang/myIPTV@main/ipv4.m3u",
+      "https://gcore.jsdelivr.net/gh/suxuang/myIPTV@main/ipv4.m3u",
+      "https://cdn.jsdelivr.net/gh/suxuang/myIPTV@main/ipv4.m3u",
       "https://raw.githubusercontent.com/suxuang/myIPTV/main/ipv4.m3u"
     ]
   ],
@@ -229,10 +242,11 @@ var PRESET_MIRRORS = {
   merge_public: [
     [
       "https://live.zbds.top/tv/iptv4.m3u",
-      "https://cdn.jsdelivr.net/gh/vbskycn/iptv@master/tv/iptv4.m3u",
+      "https://fastly.jsdelivr.net/gh/vbskycn/iptv@master/tv/iptv4.m3u",
       "https://raw.githubusercontent.com/vbskycn/iptv/master/tv/iptv4.m3u"
     ],
     [
+      "https://fastly.jsdelivr.net/gh/suxuang/myIPTV@main/ipv4.m3u",
       "https://cdn.jsdelivr.net/gh/suxuang/myIPTV@main/ipv4.m3u",
       "https://raw.githubusercontent.com/suxuang/myIPTV/main/ipv4.m3u"
     ],
@@ -332,13 +346,34 @@ var JUNK_NAME_RE = /支持作者|更新说明|公告|公众号|微信|扫码|赞
 var CCTV_NUM_RE = /^CCTV[\s\-_]*(\d+K|\d+\+?)(?!\d)/i;
 var IPV6_URL_RE = /^https?:\/\/\[[0-9a-fA-F:]+\]/i;
 
-function readSettings(params) {
-  var saved = null;
+function storageReadJson(key, fallback) {
   try {
-    saved = Widget.storage.get(STORAGE_KEYS.settings);
+    var raw = Widget.storage.get(key);
+    if (raw == null || raw === "") return fallback;
+    if (typeof raw === "string") {
+      try {
+        return JSON.parse(raw);
+      } catch (e) {
+        return fallback;
+      }
+    }
+    return raw;
   } catch (e) {
-    saved = null;
+    return fallback;
   }
+}
+
+function storageWriteJson(key, value) {
+  try {
+    Widget.storage.set(key, JSON.stringify(value));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function readSettings(params) {
+  var saved = storageReadJson(STORAGE_KEYS.settings, {});
   var base = (saved && typeof saved === "object") ? saved : {};
   var p = (params && typeof params === "object") ? params : {};
   var merged = {
@@ -352,46 +387,34 @@ function readSettings(params) {
     customUserAgent: String(p.customUserAgent != null ? p.customUserAgent : (base.customUserAgent || "")).trim(),
     customReferer: String(p.customReferer != null ? p.customReferer : (base.customReferer || "")).trim()
   };
-  if (params && typeof params === "object" && Object.keys(params).length > 0) {
-    try {
-      Widget.storage.set(STORAGE_KEYS.settings, merged);
-    } catch (e) {
-      // Ignore storage quota errors
-    }
+  if (params && typeof params === "object" && (p.sourcePreset != null || p.customUrls != null || p.ipMode != null || p.playerPref != null)) {
+    storageWriteJson(STORAGE_KEYS.settings, merged);
   }
   return merged;
 }
 
 function getFavoritesMap() {
-  try {
-    var list = Widget.storage.get(STORAGE_KEYS.favorites);
-    if (Array.isArray(list)) {
-      var map = {};
-      for (var i = 0; i < list.length; i++) {
-        if (typeof list[i] === "string" && list[i]) map[list[i]] = true;
-      }
-      return map;
+  var list = storageReadJson(STORAGE_KEYS.favorites, []);
+  if (Array.isArray(list)) {
+    var map = {};
+    for (var i = 0; i < list.length; i++) {
+      if (typeof list[i] === "string" && list[i]) map[list[i]] = true;
     }
-  } catch (e) {
-    // Ignore
+    return map;
   }
   return {};
 }
 
 function getFavoritesList() {
-  try {
-    var list = Widget.storage.get(STORAGE_KEYS.favorites);
-    if (Array.isArray(list)) {
-      return list.filter(function (x) { return typeof x === "string" && x.length > 0; });
-    }
-  } catch (e) {
-    // Ignore
+  var list = storageReadJson(STORAGE_KEYS.favorites, []);
+  if (Array.isArray(list)) {
+    return list.filter(function (x) { return typeof x === "string" && x.length > 0; });
   }
   return [];
 }
 
 function saveFavoritesList(list) {
-  Widget.storage.set(STORAGE_KEYS.favorites, list);
+  storageWriteJson(STORAGE_KEYS.favorites, list);
 }
 
 function normalizeChannelName(rawName) {
@@ -554,19 +577,31 @@ function parsePlaylistText(text, sourcePriority) {
 }
 
 async function fetchFirstAvailable(mirrorList) {
+  var ordered = mirrorList.slice();
+  var preferred = storageReadJson(STORAGE_KEYS.workingMirror, "");
+  if (typeof preferred === "string" && preferred) {
+    var prefIdx = ordered.indexOf(preferred);
+    if (prefIdx > 0) {
+      ordered.splice(prefIdx, 1);
+      ordered.unshift(preferred);
+    }
+  }
   var lastErr = null;
-  for (var i = 0; i < mirrorList.length; i++) {
-    var url = mirrorList[i];
+  for (var i = 0; i < ordered.length; i++) {
+    var url = ordered[i];
     try {
       var resp = await Widget.http.request({
         url: url,
         method: "GET",
-        timeout: 15,
+        timeout: 6,
         decodable: false,
         headers: { "User-Agent": FETCH_UA }
       });
       var text = typeof resp.data === "string" ? resp.data : String(resp.data || "");
       if (text && text.length > 20) {
+        if (ordered.length > 1) {
+          storageWriteJson(STORAGE_KEYS.workingMirror, url);
+        }
         return { text: text, url: url };
       }
     } catch (e) {
@@ -657,19 +692,15 @@ function makeSourceSignature(settings) {
 async function loadAllChannels(settings, forceRefresh) {
   var sig = makeSourceSignature(settings);
   if (!forceRefresh) {
-    try {
-      var cached = Widget.storage.get(STORAGE_KEYS.cache);
-      if (
-        cached &&
-        cached.signature === sig &&
-        Array.isArray(cached.channels) &&
-        cached.channels.length > 0 &&
-        (Date.now() - Number(cached.fetchedAt || 0)) < CACHE_TTL_MS
-      ) {
-        return cached.channels;
-      }
-    } catch (e) {
-      // Ignore cache read failure
+    var cached = storageReadJson(STORAGE_KEYS.cache, null);
+    if (
+      cached &&
+      cached.signature === sig &&
+      Array.isArray(cached.channels) &&
+      cached.channels.length > 0 &&
+      (Date.now() - Number(cached.fetchedAt || 0)) < CACHE_TTL_MS
+    ) {
+      return cached.channels;
     }
   }
 
@@ -760,14 +791,12 @@ async function loadAllChannels(settings, forceRefresh) {
 
   channels.sort(channelSortComparator);
 
-  try {
-    Widget.storage.set(STORAGE_KEYS.cache, {
-      signature: sig,
-      fetchedAt: Date.now(),
-      channels: channels
-    });
-  } catch (e) {
-    console.warn("Skip saving oversized channel cache:", String(e && e.message ? e.message : e));
+  if (!storageWriteJson(STORAGE_KEYS.cache, {
+    signature: sig,
+    fetchedAt: Date.now(),
+    channels: channels
+  })) {
+    console.warn("Skip saving oversized channel cache");
   }
 
   return channels;
@@ -1070,6 +1099,7 @@ async function loadDetail(link) {
     var ep = {
       id: "line:" + channel.n + ":" + (idx + 1),
       type: "url",
+      link: makeChannelLink(channel.n),
       title: "线路 " + (idx + 1) + " (" + describeLineTag(ln, idx) + ")",
       episode: idx + 1,
       coverUrl: channel.l,
@@ -1128,6 +1158,84 @@ async function loadDetail(link) {
   return detail;
 }
 
+function parseResourceTarget(params) {
+  var p = (params && typeof params === "object") ? params : {};
+  var preferredLine = Number(p.episode) || 0;
+  var channelName = "";
+
+  if (typeof p.link === "string" && p.link.indexOf("rex-iptv://channel/") === 0) {
+    channelName = parseChannelLink(p.link);
+  }
+
+  var rawId = String(p.id || "");
+  if (!channelName && rawId.indexOf("ch:") === 0) {
+    channelName = rawId.slice(3);
+  } else if (rawId.indexOf("line:") === 0) {
+    var rest = rawId.slice(5);
+    var lastColon = rest.lastIndexOf(":");
+    if (lastColon !== -1) {
+      if (!channelName) channelName = rest.slice(0, lastColon);
+      var parsedNo = Number(rest.slice(lastColon + 1));
+      if (parsedNo > 0) preferredLine = parsedNo;
+    }
+  }
+
+  // Only match by seriesName when this is clearly NOT a TMDB/IMDb movie or TV show
+  var isExternalCatalog = Boolean(p.tmdbId || p.imdbId);
+  if (!channelName && !isExternalCatalog && typeof p.seriesName === "string" && p.seriesName.trim()) {
+    channelName = normalizeChannelName(p.seriesName.trim());
+  }
+
+  return {
+    channelName: channelName,
+    preferredLine: preferredLine
+  };
+}
+
+async function loadResource(params) {
+  var target = parseResourceTarget(params);
+  if (!target.channelName) return [];
+
+  var settings = readSettings(params);
+  var channels = await loadAllChannels(settings, false);
+  var channel = null;
+  for (var i = 0; i < channels.length; i++) {
+    if (channels[i].n === target.channelName) {
+      channel = channels[i];
+      break;
+    }
+  }
+  if (!channel || !Array.isArray(channel.u) || channel.u.length === 0) {
+    return [];
+  }
+
+  var indexed = channel.u.map(function (ln, idx) {
+    return { ln: ln, idx: idx };
+  });
+
+  if (target.preferredLine >= 1 && target.preferredLine <= indexed.length) {
+    var picked = indexed.splice(target.preferredLine - 1, 1)[0];
+    indexed.unshift(picked);
+  }
+
+  return indexed.map(function (entry) {
+    var ln = entry.ln;
+    var idx = entry.idx;
+    var epUrl = ln[0];
+    var epHeaders = buildHeaders(ln[1], ln[2], settings);
+    var streamItem = {
+      name: "线路 " + (idx + 1) + " (" + describeLineTag(ln, idx) + ")",
+      url: epUrl,
+      description: channel.n + " · " + channel.g,
+      playerType: resolvePlayerType(epUrl, settings.playerPref)
+    };
+    if (epHeaders) {
+      streamItem.customHeaders = epHeaders;
+    }
+    return streamItem;
+  });
+}
+
 function toggleFavorite(params) {
   var rawId = String((params && params.itemId) || "");
   var name = rawId.indexOf("ch:") === 0 ? rawId.slice(3) : rawId;
@@ -1148,6 +1256,7 @@ function toggleFavorite(params) {
 async function refreshSources(params) {
   try {
     Widget.storage.remove(STORAGE_KEYS.cache);
+    Widget.storage.remove(STORAGE_KEYS.workingMirror);
   } catch (e) {
     // Ignore
   }
