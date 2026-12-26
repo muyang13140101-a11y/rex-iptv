@@ -2,7 +2,7 @@
   "outputDir": "dist",
   "maxLinesPerChannel": 8,
   "epgUrl": "https://live.fanmingming.cn/e.xml",
-  "logoBaseUrl": "https://live.fanmingming.cn/tv",
+  "logoBaseUrl": "https://muyang13140101-a11y.github.io/rex-iptv/dist/covers",
   "sources": [
     {
       "id": "vbskycn",

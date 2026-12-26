@@ -354,15 +354,27 @@ def probe_url(item: Dict, timeout: float = 4.0) -> Optional[float]:
     return None
 
 
+def channel_cover_id(name: str) -> str:
+    h = 0x811C9DC5
+    for b in name.encode("utf-8"):
+        h ^= b
+        h = (h * 0x01000193) & 0xFFFFFFFF
+    return f"c_{h:08x}"
+
+
 def pick_logo(name: str, group: str, existing_logos: List[str], logo_base: str) -> str:
-    if group in ("卫视频道", "央视频道"):
-        # fanmingming/live covers almost all CCTV and provincial satellite TV logos directly in China
-        encoded = urllib.parse.quote(name, safe="")
-        return f"{logo_base.rstrip('/')}/{encoded}.png"
+    covers_dir = ROOT / "dist" / "covers"
+    cid = channel_cover_id(name)
+    if (covers_dir / f"{cid}.jpg").exists():
+        return f"{logo_base.rstrip('/')}/{cid}.jpg"
+    if group == "卫视频道":
+        return f"{logo_base.rstrip('/')}/default_weishi.jpg"
+    if group == "央视频道":
+        return f"{logo_base.rstrip('/')}/default_cctv.jpg"
     for logo in existing_logos:
-        if logo and logo.startswith("http"):
+        if logo and logo.startswith("http") and "fanmingming.cn" not in logo:
             return logo
-    return ""
+    return f"{logo_base.rstrip('/')}/default_tv.jpg"
 
 
 def write_m3u(path: Path, channels: List[Tuple[str, str, str, List[Dict]]], epg_url: str) -> None:

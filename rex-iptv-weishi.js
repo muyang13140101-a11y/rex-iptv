@@ -1,13 +1,13 @@
 var WidgetMetadata = {
   id: "com.muyang.iptv.weishi",
   title: "同步卫视 · 央视 IPTV",
-  version: "1.1.0",
+  version: "1.2.0",
   requiredVersion: "0.0.9",
   contentType: "video",
-  description: "中国大陆同步卫视与央视 IPTV 直播模块：内置多镜像自动聚合源，支持自定义 M3U/TXT 订阅、同名频道多线路切换、四端智能播放器调度、长按收藏与详情页 EPG 实时节目单。",
+  description: "中国大陆同步卫视与央视 IPTV 直播模块：内置多镜像自动聚合源、自托管高清台标封面、自定义 M3U/TXT 订阅、同名频道多线路切换、四端智能播放器调度、长按收藏与详情页 EPG 实时节目单。",
   author: "muyang13140101-a11y",
   site: "https://github.com/muyang13140101-a11y/rex-iptv",
-  iconurl: "https://live.fanmingming.cn/tv/CCTV1.png",
+  iconurl: "https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/default_cctv.jpg",
   detailCacheDuration: 120,
   continuousPlay: false,
   globalParams: [
@@ -23,6 +23,20 @@ var WidgetMetadata = {
         { title: "国内 IPv4 源 · suxuang", value: "suxuang" },
         { title: "国际公开源 · iptv-org 中国", value: "iptv_org" },
         { title: "实时多源合并（vbskycn + suxuang + iptv-org）", value: "merge_public" }
+      ]
+    },
+    {
+      name: "coverMirror",
+      title: "封面图源（防空白）",
+      type: "enumeration",
+      description: "使用仓库自托管 16:9 精制台标封面；如某个节点加载慢可切换其他 CDN",
+      enumOptions: [
+        { title: "自动跟随可用镜像（推荐）", value: "auto" },
+        { title: "GitHub Pages 直连", value: "pages" },
+        { title: "Fastly jsDelivr CDN", value: "fastly" },
+        { title: "Gcore jsDelivr CDN", value: "gcore" },
+        { title: "jsDelivr 主节点 CDN", value: "cdn" },
+        { title: "使用订阅源原始台标", value: "upstream" }
       ]
     },
     {
@@ -183,7 +197,12 @@ var WidgetMetadata = {
 
 var REPO_OWNER = "muyang13140101-a11y";
 var REPO_NAME = "rex-iptv";
-var LOGO_BASE = "https://live.fanmingming.cn/tv";
+var COVER_BASES = {
+  pages: "https://" + REPO_OWNER + ".github.io/" + REPO_NAME + "/dist/covers",
+  fastly: "https://fastly.jsdelivr.net/gh/" + REPO_OWNER + "/" + REPO_NAME + "@main/dist/covers",
+  gcore: "https://gcore.jsdelivr.net/gh/" + REPO_OWNER + "/" + REPO_NAME + "@main/dist/covers",
+  cdn: "https://cdn.jsdelivr.net/gh/" + REPO_OWNER + "/" + REPO_NAME + "@main/dist/covers"
+};
 var DEFAULT_EPG_BASE = "https://epg.112114.xyz/";
 var FETCH_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 var CACHE_TTL_MS = 30 * 60 * 1000;
@@ -191,7 +210,7 @@ var PAGE_SIZE = 30;
 var MAX_LINES_PER_CHANNEL = 10;
 
 var STORAGE_KEYS = {
-  cache: "iptv_channel_cache_v1",
+  cache: "iptv_channel_cache_v2",
   settings: "iptv_active_settings_v1",
   favorites: "iptv_favorites_v1",
   workingMirror: "iptv_working_mirror_v1"
@@ -378,6 +397,7 @@ function readSettings(params) {
   var p = (params && typeof params === "object") ? params : {};
   var merged = {
     sourcePreset: String(p.sourcePreset || base.sourcePreset || "auto_weishi"),
+    coverMirror: String(p.coverMirror || base.coverMirror || "auto"),
     customUrls: String(p.customUrls != null ? p.customUrls : (base.customUrls || "")).trim(),
     customMode: String(p.customMode || base.customMode || "replace"),
     ipMode: String(p.ipMode || base.ipMode || "ipv4_first"),
@@ -387,7 +407,7 @@ function readSettings(params) {
     customUserAgent: String(p.customUserAgent != null ? p.customUserAgent : (base.customUserAgent || "")).trim(),
     customReferer: String(p.customReferer != null ? p.customReferer : (base.customReferer || "")).trim()
   };
-  if (params && typeof params === "object" && (p.sourcePreset != null || p.customUrls != null || p.ipMode != null || p.playerPref != null)) {
+  if (params && typeof params === "object" && (p.sourcePreset != null || p.coverMirror != null || p.customUrls != null || p.ipMode != null || p.playerPref != null)) {
     storageWriteJson(STORAGE_KEYS.settings, merged);
   }
   return merged;
@@ -670,14 +690,95 @@ function sortLines(lines, ipMode) {
   return filtered;
 }
 
-function buildLogoUrl(name, group, upstreamLogo) {
-  if (group === "卫视频道" || group === "央视频道") {
-    return LOGO_BASE + "/" + encodeURIComponent(name) + ".png";
+function utf8Bytes(str) {
+  var bytes = [];
+  for (var i = 0; i < str.length; i++) {
+    var cp = str.charCodeAt(i);
+    if (cp >= 0xd800 && cp <= 0xdbff && i + 1 < str.length) {
+      var next = str.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        cp = ((cp - 0xd800) << 10) + (next - 0xdc00) + 0x10000;
+        i++;
+      }
+    }
+    if (cp < 0x80) {
+      bytes.push(cp);
+    } else if (cp < 0x800) {
+      bytes.push(0xc0 | (cp >> 6), 0x80 | (cp & 0x3f));
+    } else if (cp < 0x10000) {
+      bytes.push(0xe0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+    } else {
+      bytes.push(
+        0xf0 | (cp >> 18),
+        0x80 | ((cp >> 12) & 0x3f),
+        0x80 | ((cp >> 6) & 0x3f),
+        0x80 | (cp & 0x3f)
+      );
+    }
   }
+  return bytes;
+}
+
+function channelCoverId(name) {
+  var bytes = utf8Bytes(String(name || ""));
+  var h = 0x811c9dc5;
+  for (var i = 0; i < bytes.length; i++) {
+    h ^= bytes[i];
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  var hex = h.toString(16);
+  while (hex.length < 8) hex = "0" + hex;
+  return "c_" + hex;
+}
+
+function resolveCoverBase(settings) {
+  var mode = String((settings && settings.coverMirror) || "auto");
+  if (mode === "pages") return COVER_BASES.pages;
+  if (mode === "fastly") return COVER_BASES.fastly;
+  if (mode === "gcore") return COVER_BASES.gcore;
+  if (mode === "cdn") return COVER_BASES.cdn;
+
+  // Auto mode: match whichever mirror succeeded on this device's network
+  var working = storageReadJson(STORAGE_KEYS.workingMirror, "");
+  if (typeof working === "string") {
+    if (working.indexOf("fastly.jsdelivr.net") !== -1) return COVER_BASES.fastly;
+    if (working.indexOf("gcore.jsdelivr.net") !== -1) return COVER_BASES.gcore;
+    if (working.indexOf("cdn.jsdelivr.net") !== -1) return COVER_BASES.cdn;
+    if (working.indexOf(".github.io/") !== -1) return COVER_BASES.pages;
+  }
+  return COVER_BASES.pages;
+}
+
+function buildLogoUrl(name, group, upstreamLogo) {
   if (upstreamLogo && /^https?:\/\//i.test(upstreamLogo)) {
     return upstreamLogo;
   }
-  return LOGO_BASE + "/" + encodeURIComponent(name) + ".png";
+  return "";
+}
+
+function resolveChannelCover(ch, settings) {
+  var mode = String((settings && settings.coverMirror) || "auto");
+  var rawLogo = String((ch && ch.l) || "");
+  if (mode === "upstream" && rawLogo && /^https?:\/\//i.test(rawLogo)) {
+    return rawLogo;
+  }
+
+  var base = resolveCoverBase(settings);
+  // If playlist already specified a self-hosted cover filename, rewrite its mirror host
+  var hostedMatch = /\/dist\/covers\/([a-zA-Z0-9_.-]+\.(?:jpg|png))(?:\?|$)/i.exec(rawLogo);
+  if (hostedMatch) {
+    return base + "/" + hostedMatch[1];
+  }
+
+  // For CCTV & satellite TV channels from third-party/custom M3U, map to deterministic self-hosted cover
+  if (ch.g === "卫视频道" || ch.g === "央视频道") {
+    return base + "/" + channelCoverId(ch.n) + ".jpg";
+  }
+
+  if (rawLogo && /^https?:\/\//i.test(rawLogo) && rawLogo.indexOf("fanmingming.cn") === -1) {
+    return rawLogo;
+  }
+  return base + "/default_tv.jpg";
 }
 
 function makeSourceSignature(settings) {
@@ -835,6 +936,7 @@ function toListItem(ch, settings, favMap) {
   var primary = ch.u[0];
   var primaryUrl = primary[0];
   var primaryHeaders = buildHeaders(primary[1], primary[2], settings);
+  var cover = resolveChannelCover(ch, settings);
   var isFav = Boolean(favMap[ch.n]);
   var v4Count = 0;
   var v6Count = 0;
@@ -852,9 +954,9 @@ function toListItem(ch, settings, favMap) {
     title: ch.n,
     subtitle: subtitle,
     genreTitle: ch.g,
-    coverUrl: ch.l,
-    posterPath: ch.l,
-    backdropPath: ch.l,
+    coverUrl: cover,
+    posterPath: cover,
+    backdropPath: cover,
     coverRatio: 1.77,
     videoUrl: primaryUrl,
     playerType: resolvePlayerType(primaryUrl, settings.playerPref),
@@ -1092,6 +1194,7 @@ async function loadDetail(link) {
 
   var epg = await fetchChannelEpg(channel.n, settings);
   var epgInfo = formatEpgSummary(epg);
+  var cover = resolveChannelCover(channel, settings);
 
   var episodeItems = channel.u.map(function (ln, idx) {
     var epUrl = ln[0];
@@ -1102,8 +1205,8 @@ async function loadDetail(link) {
       link: makeChannelLink(channel.n),
       title: "线路 " + (idx + 1) + " (" + describeLineTag(ln, idx) + ")",
       episode: idx + 1,
-      coverUrl: channel.l,
-      posterPath: channel.l,
+      coverUrl: cover,
+      posterPath: cover,
       coverRatio: 1.77,
       videoUrl: epUrl,
       playerType: resolvePlayerType(epUrl, settings.playerPref)
@@ -1136,9 +1239,10 @@ async function loadDetail(link) {
     subtitle: epgInfo.nowText || (channel.g + " · " + channel.u.length + " 条线路"),
     description: fullDesc,
     genreTitle: channel.g,
-    coverUrl: channel.l,
-    posterPath: channel.l,
-    backdropPath: channel.l,
+    coverUrl: cover,
+    posterPath: cover,
+    detailPoster: cover,
+    backdropPath: cover,
     coverRatio: 1.77,
     videoUrl: primary[0],
     playerType: resolvePlayerType(primary[0], settings.playerPref),
