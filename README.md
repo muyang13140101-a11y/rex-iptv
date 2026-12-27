@@ -12,7 +12,7 @@
 | 模块 | 首选：GitHub Pages 直连 | 备用：jsDelivr CDN 镜像 |
 | --- | --- | --- |
 | **同步卫视 · 央视 IPTV** (`v1.6.0`) | `https://muyang13140101-a11y.github.io/rex-iptv/rex-iptv-weishi.js` | `https://cdn.jsdelivr.net/gh/muyang13140101-a11y/rex-iptv@main/rex-iptv-weishi.js` |
-| **主流影视奖项** (`v1.5.0`) | `https://muyang13140101-a11y.github.io/rex-iptv/rex-awards.js` | `https://cdn.jsdelivr.net/gh/muyang13140101-a11y/rex-iptv@main/rex-awards.js` |
+| **主流影视奖项** (`v1.6.0`) | `https://muyang13140101-a11y.github.io/rex-iptv/rex-awards.js` | `https://cdn.jsdelivr.net/gh/muyang13140101-a11y/rex-iptv@main/rex-awards.js` |
 
 其他可用数据直链：
 - IPTV 精简源（卫视 + 央视）：`https://muyang13140101-a11y.github.io/rex-iptv/dist/weishi-cctv.m3u`
@@ -66,12 +66,9 @@
 - **欧洲三大电影节**：戛纳电影节（1946–2027）、威尼斯电影节（1937–2026）、柏林电影节（1951–2026）
 - **华语三大奖**：金马奖（1962–2025）、香港电影金像奖（1981–2023）、中国电影金鸡奖（1980–2023）
 
-### 三级浏览与模块入口
+### 浏览方式（原生 `type: "video"` 直出 TMDB 海报墙）
 
-- **全部奖项（三级浏览 · 人物/分组路由）**：
-  1. **一级界面（12 大奖项）**：采用 `type: "person"` 人物/分组卡片（绕开视频播放页），展示专属图标与奖项名。
-  2. **二级界面（全部历史年份）**：点击任意奖项直接通过 `peopleId` 路由进入全部历史年份（1929–2027）卡片列表，无播放按钮干扰。
-  3. **三级界面（获奖作品海报墙）**：点击任意年份直接通过 `peopleId` 进入当年 TMDB 影视作品海报墙，作品标题下方仅显示单个奖项名称（如 `最佳摄影`、`最佳限定剧`、`最佳剧情剧集`），点击作品直达 TMDB 详情页。
+- **全部奖项（按奖项 / 年份）**：顶部原生联动下拉自由切换 12 大奖项与该奖项的全部历史年份（1929–2027），直接展示 TMDB 获奖影视海报墙；选中具体年份后，作品名下方仅显示单个奖项名称（如 `最佳摄影`、`最佳限定剧`、`最佳剧情剧集`），点击作品直达 Rex 内置 TMDB 详情页，彻底去除中间假播放页。
 - **12 个独立奖项专场入口**：奥斯卡金像奖、艾美奖、英国学院奖、金球奖、戛纳、威尼斯、柏林、金马、香港金像、中国金鸡、评论家选择、演员工会（内置动态历史年份下拉与单项奖筛选）及全局搜索。
 - **每周自动同步**：GitHub Actions（`.github/workflows/sync-awards.yml`）每周一北京时间 12:00 自动从 Wikidata 同步更新 `dist/awards/`。
 

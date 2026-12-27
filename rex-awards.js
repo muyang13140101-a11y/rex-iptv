@@ -1,10 +1,10 @@
 var WidgetMetadata = {
   id: "com.muyang.rex.awards",
   title: "主流影视奖项",
-  version: "1.5.0",
+  version: "1.6.0",
   requiredVersion: "0.0.7",
   contentType: "video",
-  description: "按「奖项 → 全部历史年份 → TMDB 获奖海报（仅显示单个奖项名）」三级浏览 12 大主流影视奖项非演员类获奖作品，采用 Rex 人物/分组路由（person/peopleId）绕开播放页直达作品墙。",
+  description: "收录 12 大主流影视奖项全部历史年份（1929–2027）的非演员类获奖作品，原生 type: video 直出 TMDB 高清影视海报墙，支持「奖项 → 动态全部历史年份 → 单个奖项」下拉筛选，点击海报直达 TMDB 详情页。",
   author: "muyang13140101-a11y",
   site: "https://github.com/muyang13140101-a11y/rex-iptv",
   iconurl: "https://muyang13140101-a11y.github.io/rex-iptv/dist/awards/icon.png?v=20261227a3",
@@ -38,18 +38,17 @@ var WidgetMetadata = {
   modules: [
     {
       id: "awards_home",
-      title: "全部奖项（三级浏览）",
-      subtitle: "点击奖项 → 点击年份 → 直达获奖作品海报墙",
+      title: "全部奖项（按奖项 / 年份）",
+      subtitle: "选择奖项与全部历史年份，直出 TMDB 获奖海报墙",
       functionName: "loadAwardsHome",
-      type: "person",
+      type: "video",
       cacheDuration: 3600,
       params: [
         {
           name: "award",
-          title: "奖项 / 层级",
+          title: "奖项",
           type: "enumeration",
           enumOptions: [
-            { title: "第一级：全部 12 大奖项（16:9 横卡）", value: "ALL" },
             { title: "奥斯卡金像奖", value: "oscars" },
             { title: "艾美奖", value: "emmy" },
             { title: "英国学院奖 (BAFTA)", value: "bafta" },
@@ -68,16 +67,7 @@ var WidgetMetadata = {
           name: "year",
           title: "年份",
           type: "enumeration",
-          belongTo: {
-            paramName: "award",
-            value: [
-              "oscars", "emmy", "bafta", "golden_globe",
-              "cannes", "venice", "berlin",
-              "golden_horse", "hkfa", "golden_rooster",
-              "critics_choice", "sag"
-            ]
-          },
-          enumOptions: [{ title: "全部年份（16:9 横卡）", value: "ALL" }],
+          enumOptions: [{ title: "全部年份（最新在前）", value: "ALL" }],
           dynamicOptions: { functionName: "loadHomeYearOptions", dependsOn: ["award"] }
         },
         { name: "page", title: "页码", type: "page" }
@@ -86,16 +76,16 @@ var WidgetMetadata = {
     {
       id: "oscars",
       title: "奥斯卡金像奖",
-      subtitle: "1929–2026 · 点击年份直达获奖海报",
+      subtitle: "1929–2026 · 15类非演员奖项",
       functionName: "loadEntry_oscars",
-      type: "person",
+      type: "video",
       cacheDuration: 3600,
       params: [
         {
           name: "year",
           title: "年份",
           type: "enumeration",
-          enumOptions: [{ title: "全部年份（16:9 横卡）", value: "ALL" }],
+          enumOptions: [{ title: "全部年份（最新在前）", value: "ALL" }],
           dynamicOptions: { functionName: "loadYears_oscars" }
         },
         {
@@ -127,16 +117,16 @@ var WidgetMetadata = {
     {
       id: "emmy",
       title: "艾美奖",
-      subtitle: "1955–2026 · 点击年份直达获奖海报",
+      subtitle: "1955–2026 · 剧情/喜剧/限定剧",
       functionName: "loadEntry_emmy",
-      type: "person",
+      type: "video",
       cacheDuration: 3600,
       params: [
         {
           name: "year",
           title: "年份",
           type: "enumeration",
-          enumOptions: [{ title: "全部年份（16:9 横卡）", value: "ALL" }],
+          enumOptions: [{ title: "全部年份（最新在前）", value: "ALL" }],
           dynamicOptions: { functionName: "loadYears_emmy" }
         },
         {
@@ -165,14 +155,14 @@ var WidgetMetadata = {
       title: "英国学院奖 (BAFTA)",
       subtitle: "1948–2026 · 电影与电视",
       functionName: "loadEntry_bafta",
-      type: "person",
+      type: "video",
       cacheDuration: 3600,
       params: [
         {
           name: "year",
           title: "年份",
           type: "enumeration",
-          enumOptions: [{ title: "全部年份（16:9 横卡）", value: "ALL" }],
+          enumOptions: [{ title: "全部年份（最新在前）", value: "ALL" }],
           dynamicOptions: { functionName: "loadYears_bafta" }
         },
         {
@@ -207,14 +197,14 @@ var WidgetMetadata = {
       title: "金球奖",
       subtitle: "1944–2026 · 电影与剧集",
       functionName: "loadEntry_golden_globe",
-      type: "person",
+      type: "video",
       cacheDuration: 3600,
       params: [
         {
           name: "year",
           title: "年份",
           type: "enumeration",
-          enumOptions: [{ title: "全部年份（16:9 横卡）", value: "ALL" }],
+          enumOptions: [{ title: "全部年份（最新在前）", value: "ALL" }],
           dynamicOptions: { functionName: "loadYears_golden_globe" }
         },
         {
@@ -243,14 +233,14 @@ var WidgetMetadata = {
       title: "戛纳电影节",
       subtitle: "1946–2027 · 金棕榈 / 评审团",
       functionName: "loadEntry_cannes",
-      type: "person",
+      type: "video",
       cacheDuration: 3600,
       params: [
         {
           name: "year",
           title: "年份",
           type: "enumeration",
-          enumOptions: [{ title: "全部年份（16:9 横卡）", value: "ALL" }],
+          enumOptions: [{ title: "全部年份（最新在前）", value: "ALL" }],
           dynamicOptions: { functionName: "loadYears_cannes" }
         },
         {
@@ -276,14 +266,14 @@ var WidgetMetadata = {
       title: "威尼斯电影节",
       subtitle: "1937–2026 · 金狮 / 银狮",
       functionName: "loadEntry_venice",
-      type: "person",
+      type: "video",
       cacheDuration: 3600,
       params: [
         {
           name: "year",
           title: "年份",
           type: "enumeration",
-          enumOptions: [{ title: "全部年份（16:9 横卡）", value: "ALL" }],
+          enumOptions: [{ title: "全部年份（最新在前）", value: "ALL" }],
           dynamicOptions: { functionName: "loadYears_venice" }
         },
         {
@@ -306,14 +296,14 @@ var WidgetMetadata = {
       title: "柏林电影节",
       subtitle: "1951–2026 · 金熊 / 银熊",
       functionName: "loadEntry_berlin",
-      type: "person",
+      type: "video",
       cacheDuration: 3600,
       params: [
         {
           name: "year",
           title: "年份",
           type: "enumeration",
-          enumOptions: [{ title: "全部年份（16:9 横卡）", value: "ALL" }],
+          enumOptions: [{ title: "全部年份（最新在前）", value: "ALL" }],
           dynamicOptions: { functionName: "loadYears_berlin" }
         },
         {
@@ -338,14 +328,14 @@ var WidgetMetadata = {
       title: "金马奖",
       subtitle: "1962–2025 · 华语电影重要奖项",
       functionName: "loadEntry_golden_horse",
-      type: "person",
+      type: "video",
       cacheDuration: 3600,
       params: [
         {
           name: "year",
           title: "年份",
           type: "enumeration",
-          enumOptions: [{ title: "全部年份（16:9 横卡）", value: "ALL" }],
+          enumOptions: [{ title: "全部年份（最新在前）", value: "ALL" }],
           dynamicOptions: { functionName: "loadYears_golden_horse" }
         },
         {
@@ -372,14 +362,14 @@ var WidgetMetadata = {
       title: "香港电影金像奖",
       subtitle: "1981–2023 · 最佳电影 / 导演 / 摄影",
       functionName: "loadEntry_hkfa",
-      type: "person",
+      type: "video",
       cacheDuration: 3600,
       params: [
         {
           name: "year",
           title: "年份",
           type: "enumeration",
-          enumOptions: [{ title: "全部年份（16:9 横卡）", value: "ALL" }],
+          enumOptions: [{ title: "全部年份（最新在前）", value: "ALL" }],
           dynamicOptions: { functionName: "loadYears_hkfa" }
         },
         {
@@ -404,14 +394,14 @@ var WidgetMetadata = {
       title: "中国电影金鸡奖",
       subtitle: "1980–2023 · 故事片 / 导演 / 美术片",
       functionName: "loadEntry_golden_rooster",
-      type: "person",
+      type: "video",
       cacheDuration: 3600,
       params: [
         {
           name: "year",
           title: "年份",
           type: "enumeration",
-          enumOptions: [{ title: "全部年份（16:9 横卡）", value: "ALL" }],
+          enumOptions: [{ title: "全部年份（最新在前）", value: "ALL" }],
           dynamicOptions: { functionName: "loadYears_golden_rooster" }
         },
         {
@@ -434,14 +424,14 @@ var WidgetMetadata = {
       title: "评论家选择奖",
       subtitle: "1996–2026 · 电影与剧集",
       functionName: "loadEntry_critics_choice",
-      type: "person",
+      type: "video",
       cacheDuration: 3600,
       params: [
         {
           name: "year",
           title: "年份",
           type: "enumeration",
-          enumOptions: [{ title: "全部年份（16:9 横卡）", value: "ALL" }],
+          enumOptions: [{ title: "全部年份（最新在前）", value: "ALL" }],
           dynamicOptions: { functionName: "loadYears_critics_choice" }
         },
         {
@@ -471,14 +461,14 @@ var WidgetMetadata = {
       title: "演员工会奖",
       subtitle: "1994–2025 · 电影与剧集群像奖",
       functionName: "loadEntry_sag",
-      type: "person",
+      type: "video",
       cacheDuration: 3600,
       params: [
         {
           name: "year",
           title: "年份",
           type: "enumeration",
-          enumOptions: [{ title: "全部年份（16:9 横卡）", value: "ALL" }],
+          enumOptions: [{ title: "全部年份（最新在前）", value: "ALL" }],
           dynamicOptions: { functionName: "loadYears_sag" }
         },
         {
@@ -906,21 +896,19 @@ async function queryAndFormat(records, opts) {
 
 // Dynamic Year Options (0ms from embedded AWARD_YEAR_COUNTS)
 function yearOptionsFor(aid) {
-  var opts = [{ title: "全部年份（16:9 横卡）", value: "ALL" }];
+  var opts = [{ title: "全部年份（最新在前）", value: "ALL" }];
   var pairs = AWARD_YEAR_COUNTS[aid] || [];
   for (var i = 0; i < pairs.length; i++) {
     var y = String(pairs[i][0]);
-    opts.push({ title: y, value: y });
+    opts.push({ title: y + "年", value: y });
   }
   return opts;
 }
 
 async function loadHomeYearOptions(params) {
   var p = params || {};
-  var aid = String(p.award || "ALL");
-  if (!aid || aid === "ALL" || !AWARD_YEAR_COUNTS[aid]) {
-    return [{ title: "全部年份（16:9 横卡）", value: "ALL" }];
-  }
+  var aid = String(p.award || "oscars");
+  if (!AWARD_YEAR_COUNTS[aid]) aid = "oscars";
   return yearOptionsFor(aid);
 }
 
@@ -937,84 +925,29 @@ async function loadYears_golden_rooster() { return yearOptionsFor("golden_rooste
 async function loadYears_critics_choice() { return yearOptionsFor("critics_choice"); }
 async function loadYears_sag() { return yearOptionsFor("sag"); }
 
-// Entry 1: Unified 3-Level Home (routes via peopleId / genreId so tapping Award or Year NEVER opens a playback page!)
+// Entry 1: Unified Award -> Year -> TMDB Poster Wall (100% native type: video, zero fake playback pages!)
 async function loadAwardsHome(params) {
   var p = params || {};
-  var s = readSettings(p);
-  var page = Number(p.page) || 1;
-
-  // 1) Native works/directory page triggered by tapping a person card (peopleId) or genre chip (genreId)
-  var targetId = String(p.peopleId || p.genreId || "").trim();
-  if (targetId) {
-    if (String(p.section || "") === "profile") {
-      return resolveProfileByTargetId(targetId, s.dataMirror);
-    }
-    if (page > 1) return [];
-    var mYears = /^years:([a-z_]+)$/.exec(targetId);
-    if (mYears && AWARD_META[mYears[1]]) {
-      return buildYearCards(mYears[1], s.dataMirror);
-    }
-    var mYear = /^year:([a-z_]+):(\d{4})$/.exec(targetId);
-    if (mYear && AWARD_META[mYear[1]]) {
-      return buildYearPrizeItems(mYear[1], Number(mYear[2]), s, "");
-    }
-  }
-
-  // 2) Dropdown filter mode: award -> year
-  var aid = String(p.award || "ALL");
-  if (!aid || aid === "ALL" || !AWARD_META[aid]) {
-    if (page > 1) return [];
-    return buildAwardCards(s.dataMirror);
-  }
-
-  var targetYear = normalizeYearFilter(p.year);
-  if (!targetYear) {
-    if (page > 1) return [];
-    return buildYearCards(aid, s.dataMirror);
-  }
-
-  if (page > 1) return [];
-  return buildYearPrizeItems(aid, targetYear, s, "");
+  var aid = String(p.award || "oscars");
+  if (!AWARD_META[aid]) aid = "oscars";
+  return loadSingleAwardEntry(aid, p);
 }
 
-// Per-award entry helper: default shows Level 2 (all historical years as person cards -> tapping goes straight to TMDB poster wall!)
+// Per-award entry helper: directly renders TMDB Movie/TV Poster Wall with zero fake playback pages!
 async function loadSingleAwardEntry(aid, params) {
   var p = params || {};
   var s = readSettings(p);
   var page = Number(p.page) || 1;
-
-  var targetId = String(p.peopleId || p.genreId || "").trim();
-  if (targetId) {
-    if (String(p.section || "") === "profile") {
-      return resolveProfileByTargetId(targetId, s.dataMirror);
-    }
-    if (page > 1) return [];
-    var mYears = /^years:([a-z_]+)$/.exec(targetId);
-    if (mYears && AWARD_META[mYears[1]]) {
-      return buildYearCards(mYears[1], s.dataMirror);
-    }
-    var mYear = /^year:([a-z_]+):(\d{4})$/.exec(targetId);
-    if (mYear && AWARD_META[mYear[1]]) {
-      return buildYearPrizeItems(mYear[1], Number(mYear[2]), s, "");
-    }
-  }
-
   var targetYear = normalizeYearFilter(p.year);
   var cat = String(p.category || "ALL");
 
-  // Default (ALL years + ALL categories) -> Level 2: ALL historical years as 16:9 horizontal cards
-  if (!targetYear && cat === "ALL") {
-    if (page > 1) return [];
-    return buildYearCards(aid, s.dataMirror);
-  }
-
-  // Specific year -> Level 3: TMDB posters with ONLY single prize name in subtitle
+  // Specific year -> TMDB posters with ONLY single prize name in subtitle (e.g. "最佳摄影", "最佳限定剧")
   if (targetYear) {
     if (page > 1) return [];
     return buildYearPrizeItems(aid, targetYear, s, cat);
   }
 
-  // Specific category across all years -> paginated TMDB posters
+  // All years (newest first, paginated) -> TMDB posters with "年份 · 单项奖"
   var rows = await fetchAwardsList([aid], s.dataMirror);
   return queryAndFormat(rows, {
     year: "",
