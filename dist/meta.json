@@ -1,11 +1,11 @@
 {
-  "updatedAt": "2026-12-27 01:13:53 +08:00",
+  "updatedAt": "2026-12-27 11:52:25 +08:00",
   "probed": false,
   "weishiCount": 54,
   "cctvCount": 58,
-  "totalChannels": 1490,
-  "weishiCctvLines": 572,
-  "totalLines": 2856,
+  "totalChannels": 1491,
+  "weishiCctvLines": 573,
+  "totalLines": 2854,
   "sources": [
     {
       "id": "guovin",
@@ -17,7 +17,7 @@
       "id": "vbskycn",
       "ok": true,
       "url": "https://live.zbds.top/tv/iptv4.m3u",
-      "entries": 283
+      "entries": 284
     },
     {
       "id": "yang",
