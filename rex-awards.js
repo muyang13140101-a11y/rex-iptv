@@ -1,10 +1,10 @@
 var WidgetMetadata = {
   id: "com.muyang.rex.awards",
   title: "主流影视奖项",
-  version: "1.4.0",
+  version: "1.5.0",
   requiredVersion: "0.0.7",
   contentType: "video",
-  description: "按「奖项 16:9 横卡 → 全部历史年份 16:9 横卡 → TMDB 获奖海报（仅显示单个奖项名）」三级浏览 12 大主流影视奖项非演员类获奖作品，兼容卡片直点与原生动态联动筛选。",
+  description: "按「奖项 → 全部历史年份 → TMDB 获奖海报（仅显示单个奖项名）」三级浏览 12 大主流影视奖项非演员类获奖作品，采用 Rex 人物/分组路由（person/peopleId）绕开播放页直达作品墙。",
   author: "muyang13140101-a11y",
   site: "https://github.com/muyang13140101-a11y/rex-iptv",
   iconurl: "https://muyang13140101-a11y.github.io/rex-iptv/dist/awards/icon.png?v=20261227a3",
@@ -39,9 +39,9 @@ var WidgetMetadata = {
     {
       id: "awards_home",
       title: "全部奖项（三级浏览）",
-      subtitle: "一级奖项横卡 → 二级年份横卡 → 三级获奖海报",
+      subtitle: "点击奖项 → 点击年份 → 直达获奖作品海报墙",
       functionName: "loadAwardsHome",
-      type: "video",
+      type: "person",
       cacheDuration: 3600,
       params: [
         {
@@ -86,9 +86,9 @@ var WidgetMetadata = {
     {
       id: "oscars",
       title: "奥斯卡金像奖",
-      subtitle: "1929–2026 · 年份横卡 / 单项奖",
+      subtitle: "1929–2026 · 点击年份直达获奖海报",
       functionName: "loadEntry_oscars",
-      type: "video",
+      type: "person",
       cacheDuration: 3600,
       params: [
         {
@@ -127,9 +127,9 @@ var WidgetMetadata = {
     {
       id: "emmy",
       title: "艾美奖",
-      subtitle: "1955–2026 · 年份横卡 / 单项奖",
+      subtitle: "1955–2026 · 点击年份直达获奖海报",
       functionName: "loadEntry_emmy",
-      type: "video",
+      type: "person",
       cacheDuration: 3600,
       params: [
         {
@@ -165,7 +165,7 @@ var WidgetMetadata = {
       title: "英国学院奖 (BAFTA)",
       subtitle: "1948–2026 · 电影与电视",
       functionName: "loadEntry_bafta",
-      type: "video",
+      type: "person",
       cacheDuration: 3600,
       params: [
         {
@@ -207,7 +207,7 @@ var WidgetMetadata = {
       title: "金球奖",
       subtitle: "1944–2026 · 电影与剧集",
       functionName: "loadEntry_golden_globe",
-      type: "video",
+      type: "person",
       cacheDuration: 3600,
       params: [
         {
@@ -243,7 +243,7 @@ var WidgetMetadata = {
       title: "戛纳电影节",
       subtitle: "1946–2027 · 金棕榈 / 评审团",
       functionName: "loadEntry_cannes",
-      type: "video",
+      type: "person",
       cacheDuration: 3600,
       params: [
         {
@@ -276,7 +276,7 @@ var WidgetMetadata = {
       title: "威尼斯电影节",
       subtitle: "1937–2026 · 金狮 / 银狮",
       functionName: "loadEntry_venice",
-      type: "video",
+      type: "person",
       cacheDuration: 3600,
       params: [
         {
@@ -306,7 +306,7 @@ var WidgetMetadata = {
       title: "柏林电影节",
       subtitle: "1951–2026 · 金熊 / 银熊",
       functionName: "loadEntry_berlin",
-      type: "video",
+      type: "person",
       cacheDuration: 3600,
       params: [
         {
@@ -338,7 +338,7 @@ var WidgetMetadata = {
       title: "金马奖",
       subtitle: "1962–2025 · 华语电影重要奖项",
       functionName: "loadEntry_golden_horse",
-      type: "video",
+      type: "person",
       cacheDuration: 3600,
       params: [
         {
@@ -372,7 +372,7 @@ var WidgetMetadata = {
       title: "香港电影金像奖",
       subtitle: "1981–2023 · 最佳电影 / 导演 / 摄影",
       functionName: "loadEntry_hkfa",
-      type: "video",
+      type: "person",
       cacheDuration: 3600,
       params: [
         {
@@ -404,7 +404,7 @@ var WidgetMetadata = {
       title: "中国电影金鸡奖",
       subtitle: "1980–2023 · 故事片 / 导演 / 美术片",
       functionName: "loadEntry_golden_rooster",
-      type: "video",
+      type: "person",
       cacheDuration: 3600,
       params: [
         {
@@ -434,7 +434,7 @@ var WidgetMetadata = {
       title: "评论家选择奖",
       subtitle: "1996–2026 · 电影与剧集",
       functionName: "loadEntry_critics_choice",
-      type: "video",
+      type: "person",
       cacheDuration: 3600,
       params: [
         {
@@ -471,7 +471,7 @@ var WidgetMetadata = {
       title: "演员工会奖",
       subtitle: "1994–2025 · 电影与剧集群像奖",
       functionName: "loadEntry_sag",
-      type: "video",
+      type: "person",
       cacheDuration: 3600,
       params: [
         {
@@ -750,51 +750,82 @@ function normalizeYearFilter(raw) {
   return 0;
 }
 
-// Level 1 helper: 12 Award 16:9 Horizontal Cards (0ms)
+// Level 1 helper: 12 Award Person/Group Cards (tapping routes to peopleId -> Level 2 without playback page!)
+function buildSingleAwardCard(aid, dataMirror) {
+  var meta = AWARD_META[aid];
+  var covers = getAwardCovers(aid, dataMirror);
+  return {
+    id: "years:" + aid,
+    type: "person",
+    mediaType: "person",
+    title: meta.name,
+    name: meta.name,
+    subtitle: meta.desc,
+    role: meta.short,
+    description: meta.name + "（" + meta.en + "）\n" + meta.desc + "\n点击进入查看全部历史年份。",
+    avatar: covers.portrait,
+    avatarUrl: covers.portrait,
+    profilePath: covers.portrait,
+    coverUrl: covers.portrait,
+    posterPath: covers.portrait,
+    backdropPath: covers.landscape
+  };
+}
+
 function buildAwardCards(dataMirror) {
   return ALL_AWARD_IDS.map(function (aid) {
-    var meta = AWARD_META[aid];
-    var covers = getAwardCovers(aid, dataMirror);
-    return {
-      id: "award:" + aid,
-      type: "url",
-      link: "award:" + aid,
-      title: meta.name,
-      subtitle: meta.desc,
-      genreTitle: meta.short,
-      description: meta.name + "（" + meta.en + "）\n" + meta.desc + "\n点击进入查看全部历史年份横卡。",
-      coverRatio: 1.77,
-      coverUrl: covers.landscape,
-      posterPath: covers.landscape,
-      detailPoster: covers.portrait,
-      backdropPath: covers.landscape
-    };
+    return buildSingleAwardCard(aid, dataMirror);
   });
 }
 
-// Level 2 helper: ALL historical years for an award as 16:9 Horizontal Cards (0ms, zero HTTP)
+// Level 2 helper: ALL historical years as Person/Group Cards (tapping routes to peopleId -> Level 3 TMDB poster wall without playback page!)
+function buildSingleYearCard(aid, y, count, dataMirror) {
+  var meta = AWARD_META[aid];
+  var yCover = getYearCover(y, dataMirror);
+  return {
+    id: "year:" + aid + ":" + y,
+    type: "person",
+    mediaType: "person",
+    title: String(y),
+    name: String(y),
+    subtitle: meta.short + " · " + count + " 项",
+    role: meta.short,
+    description: y + "年 " + meta.name + "（共收录 " + count + " 项非演员获奖作品），点击直达当年获奖影视海报墙。",
+    avatar: yCover,
+    avatarUrl: yCover,
+    profilePath: yCover,
+    coverUrl: yCover,
+    posterPath: yCover,
+    backdropPath: yCover
+  };
+}
+
 function buildYearCards(aid, dataMirror) {
   var meta = AWARD_META[aid];
   var pairs = AWARD_YEAR_COUNTS[aid] || [];
   if (!meta || pairs.length === 0) return [];
   return pairs.map(function (pair) {
-    var y = pair[0];
-    var count = pair[1];
-    var yCover = getYearCover(y, dataMirror);
-    return {
-      id: "award:" + aid + ":" + y,
-      type: "url",
-      link: "award:" + aid + ":" + y,
-      title: String(y),
-      subtitle: meta.short + " · " + count + " 项",
-      description: y + "年 " + meta.name + "（共收录 " + count + " 项非演员获奖作品），点击查看当年获奖影视海报。",
-      coverRatio: 1.77,
-      coverUrl: yCover,
-      posterPath: yCover,
-      detailPoster: yCover,
-      backdropPath: yCover
-    };
+    return buildSingleYearCard(aid, pair[0], pair[1], dataMirror);
   });
+}
+
+function resolveProfileByTargetId(targetId, dataMirror) {
+  var mYears = /^years:([a-z_]+)$/.exec(targetId);
+  if (mYears && AWARD_META[mYears[1]]) {
+    return [buildSingleAwardCard(mYears[1], dataMirror)];
+  }
+  var mYear = /^year:([a-z_]+):(\d{4})$/.exec(targetId);
+  if (mYear && AWARD_META[mYear[1]]) {
+    var aid = mYear[1];
+    var y = Number(mYear[2]);
+    var pairs = AWARD_YEAR_COUNTS[aid] || [];
+    var cnt = 0;
+    for (var i = 0; i < pairs.length; i++) {
+      if (pairs[i][0] === y) { cnt = pairs[i][1]; break; }
+    }
+    return [buildSingleYearCard(aid, y, cnt, dataMirror)];
+  }
+  return [];
 }
 
 // Level 3 helper: TMDB Movie/TV Posters for a specific award + year, subtitle = single prize name ONLY
@@ -906,21 +937,24 @@ async function loadYears_golden_rooster() { return yearOptionsFor("golden_rooste
 async function loadYears_critics_choice() { return yearOptionsFor("critics_choice"); }
 async function loadYears_sag() { return yearOptionsFor("sag"); }
 
-// Entry 1: Unified 3-Level Home (supports genreId callback, dropdown switching, AND card tapping)
+// Entry 1: Unified 3-Level Home (routes via peopleId / genreId so tapping Award or Year NEVER opens a playback page!)
 async function loadAwardsHome(params) {
   var p = params || {};
   var s = readSettings(p);
   var page = Number(p.page) || 1;
 
-  // 1) Native full-screen drill-down triggered by genreItems chips on loadDetail
-  var gid = String(p.genreId || "").trim();
-  if (gid) {
+  // 1) Native works/directory page triggered by tapping a person card (peopleId) or genre chip (genreId)
+  var targetId = String(p.peopleId || p.genreId || "").trim();
+  if (targetId) {
+    if (String(p.section || "") === "profile") {
+      return resolveProfileByTargetId(targetId, s.dataMirror);
+    }
     if (page > 1) return [];
-    var mYears = /^years:([a-z_]+)$/.exec(gid);
+    var mYears = /^years:([a-z_]+)$/.exec(targetId);
     if (mYears && AWARD_META[mYears[1]]) {
       return buildYearCards(mYears[1], s.dataMirror);
     }
-    var mYear = /^year:([a-z_]+):(\d{4})$/.exec(gid);
+    var mYear = /^year:([a-z_]+):(\d{4})$/.exec(targetId);
     if (mYear && AWARD_META[mYear[1]]) {
       return buildYearPrizeItems(mYear[1], Number(mYear[2]), s, "");
     }
@@ -943,20 +977,23 @@ async function loadAwardsHome(params) {
   return buildYearPrizeItems(aid, targetYear, s, "");
 }
 
-// Per-award entry helper: default shows Level 2 (all historical years 16:9 horizontal cards!)
+// Per-award entry helper: default shows Level 2 (all historical years as person cards -> tapping goes straight to TMDB poster wall!)
 async function loadSingleAwardEntry(aid, params) {
   var p = params || {};
   var s = readSettings(p);
   var page = Number(p.page) || 1;
 
-  var gid = String(p.genreId || "").trim();
-  if (gid) {
+  var targetId = String(p.peopleId || p.genreId || "").trim();
+  if (targetId) {
+    if (String(p.section || "") === "profile") {
+      return resolveProfileByTargetId(targetId, s.dataMirror);
+    }
     if (page > 1) return [];
-    var mYears = /^years:([a-z_]+)$/.exec(gid);
+    var mYears = /^years:([a-z_]+)$/.exec(targetId);
     if (mYears && AWARD_META[mYears[1]]) {
       return buildYearCards(mYears[1], s.dataMirror);
     }
-    var mYear = /^year:([a-z_]+):(\d{4})$/.exec(gid);
+    var mYear = /^year:([a-z_]+):(\d{4})$/.exec(targetId);
     if (mYear && AWARD_META[mYear[1]]) {
       return buildYearPrizeItems(mYear[1], Number(mYear[2]), s, "");
     }
@@ -1052,6 +1089,9 @@ async function loadDetail(link) {
       posterPath: awardCovers.portrait,
       detailPoster: awardCovers.portrait,
       backdropPath: awardCovers.landscape,
+      peoples: yearItems.map(function (y) {
+        return { id: y.id, title: y.title, avatar: y.avatar, role: meta.short };
+      }),
       relatedItems: yearItems,
       childItems: yearItems
     };
