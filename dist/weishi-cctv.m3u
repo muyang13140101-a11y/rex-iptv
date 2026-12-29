@@ -26,11 +26,11 @@ http://38.75.136.137:98/gslb/dsdqpub/zjwshd.m3u8?auth=testpub
 #EXTINF:-1 tvg-id="浙江卫视" tvg-name="浙江卫视" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_65c0323f.jpg" group-title="卫视频道",浙江卫视
 http://ali-m-l.cztv.com/channels/lantian/channel01/1080p.m3u8
 #EXTINF:-1 tvg-id="浙江卫视" tvg-name="浙江卫视" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_65c0323f.jpg" group-title="卫视频道",浙江卫视
-http://ali-xwl.cztv.com/live/channel011080Plxw.m3u8
-#EXTINF:-1 tvg-id="浙江卫视" tvg-name="浙江卫视" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_65c0323f.jpg" group-title="卫视频道",浙江卫视
 https://play-qukan.cztv.com/live/1746687519046362.m3u8
 #EXTINF:-1 tvg-id="浙江卫视" tvg-name="浙江卫视" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_65c0323f.jpg" group-title="卫视频道",浙江卫视
 https://zby.130519.xyz/PLTV/11/224/3221225727/index.m3u8
+#EXTINF:-1 tvg-id="浙江卫视" tvg-name="浙江卫视" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_65c0323f.jpg" group-title="卫视频道",浙江卫视
+http://iptv.huuc.edu.cn/hls/zjhd.m3u8
 #EXTINF:-1 tvg-id="江苏卫视" tvg-name="江苏卫视" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_9e73e399.jpg" group-title="卫视频道",江苏卫视
 http://63.141.230.178:82/gslb/zbdq5.m3u8?id=jswshd
 #EXTINF:-1 tvg-id="江苏卫视" tvg-name="江苏卫视" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_9e73e399.jpg" group-title="卫视频道",江苏卫视
@@ -916,7 +916,7 @@ http://63.141.230.178:82/gslb/zbdq5.m3u8?id=cctv15hd
 #EXTINF:-1 tvg-id="CCTV15" tvg-name="CCTV15" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_6cfc3f57.jpg" group-title="央视频道",CCTV15
 http://198.204.228.26/live/cctv15hd.m3u8
 #EXTINF:-1 tvg-id="CCTV15" tvg-name="CCTV15" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_6cfc3f57.jpg" group-title="央视频道",CCTV15
-http://175.8.28.207:9999/tsfile/live/0001_1.m3u8
+http://120.76.248.139/live/bfgd/4200000133.m3u8
 #EXTINF:-1 tvg-id="CCTV16" tvg-name="CCTV16" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_6dfc40ea.jpg" group-title="央视频道",CCTV16
 https://zby.130519.xyz/PLTV/11/224/3221226120/index.m3u8
 #EXTINF:-1 tvg-id="CCTV16" tvg-name="CCTV16" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_6dfc40ea.jpg" group-title="央视频道",CCTV16
@@ -940,6 +940,8 @@ http://74.91.26.218:82/live/cctv17hd.m3u8
 #EXTINF:-1 tvg-id="CCTV17" tvg-name="CCTV17" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_6efc427d.jpg" group-title="央视频道",CCTV17
 http://38.75.136.137:98/gslb/dsdqbv/cctv17hd.m3u8?auth=test20251009
 #EXTINF:-1 tvg-id="CCTV17" tvg-name="CCTV17" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_6efc427d.jpg" group-title="央视频道",CCTV17
+http://120.76.248.139/live/bfgd/4200000204.m3u8
+#EXTINF:-1 tvg-id="CCTV17" tvg-name="CCTV17" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_6efc427d.jpg" group-title="央视频道",CCTV17
 https://live.264788.xyz/channel/cctv17?streamid=348c8c0c04a6d2b900e5a3bcb4af8ce1&livekey=01WgOR41rriMmMkzNsd0UoaxJRwetZdxIvtVk
 #EXTINF:-1 tvg-id="CCTV17" tvg-name="CCTV17" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_6efc427d.jpg" group-title="央视频道",CCTV17
 https://live.264788.xyz/channel/cctv17?streamid=f9c36f1e95b5b35eac89cc89583e7c0a&livekey=01WgOR41rriMmMkzNsd0UoaxJRwetZdxIvtVk
@@ -947,8 +949,6 @@ https://live.264788.xyz/channel/cctv17?streamid=f9c36f1e95b5b35eac89cc89583e7c0a
 http://74.48.192.96:82/live.php?id=CCTV17
 #EXTINF:-1 tvg-id="CCTV17" tvg-name="CCTV17" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_6efc427d.jpg" group-title="央视频道",CCTV17
 http://p.ytelc.com/169l/0/cctv.php?id=cctv17
-#EXTINF:-1 tvg-id="CCTV17" tvg-name="CCTV17" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_6efc427d.jpg" group-title="央视频道",CCTV17
-http://t.061899.xyz/tl/tl.php?id=cctv17
 #EXTINF:-1 tvg-id="CCTV4K" tvg-name="CCTV4K" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_db082574.jpg" group-title="央视频道",CCTV4K
 http://vip1.xinketongxun.fun:8082/tsfile/live/1026_1.m3u8
 #EXTINF:-1 tvg-id="CCTV4K" tvg-name="CCTV4K" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_db082574.jpg" group-title="央视频道",CCTV4K
@@ -960,7 +960,7 @@ http://www.tszhgjj.cn:7000/rtp/239.253.93.134:6631
 #EXTINF:-1 tvg-id="CCTV8K" tvg-name="CCTV8K" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_92eb3208.jpg" group-title="央视频道",CCTV8K
 http://192.151.150.154/live/cctv8k.m3u8
 #EXTINF:-1 tvg-id="CGTN" tvg-name="CGTN" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_a9388afd.jpg" group-title="央视频道",CGTN
-https://0472.org/hls/cgtn.m3u8
+http://english-livetx.cgtn.com/hls/yypdyyctzb_hd.m3u8
 #EXTINF:-1 tvg-id="CGTN" tvg-name="CGTN" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_a9388afd.jpg" group-title="央视频道",CGTN
 http://112.27.235.94:8000/hls/17/index.m3u8
 #EXTINF:-1 tvg-id="CGTN" tvg-name="CGTN" tvg-logo="https://muyang13140101-a11y.github.io/rex-iptv/dist/covers/c_a9388afd.jpg" group-title="央视频道",CGTN
